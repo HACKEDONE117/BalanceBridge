@@ -257,7 +257,11 @@ public class TallyXmlBuilder {
         try {
             return LocalDate.parse(isoDate.trim()).format(TALLY_DATE_FMT);
         } catch (Exception e) {
-            return isoDate.replaceAll("[^0-9]", "");
+            String digits = isoDate.replaceAll("[^0-9]", "");
+            if (digits.length() == 8) {
+                return digits;
+            }
+            return LocalDate.now().format(TALLY_DATE_FMT);
         }
     }
 

@@ -643,13 +643,17 @@ public class TallyPrimeService {
         List<TallyVoucherDraft> drafts = new ArrayList<>();
         Map<String, Integer> occurrenceCounter = new HashMap<>();
         int rowIdx = 1;
+        java.time.LocalDate lastValidDate = java.time.LocalDate.now();
 
         for (Transaction tx : parsed) {
             if (tx.getAmount() == null || tx.getAmount() <= 0) continue;
+            if (tx.getTransactionDate() != null) {
+                lastValidDate = tx.getTransactionDate();
+            }
 
             TallyVoucherDraft d = new TallyVoucherDraft();
             d.setTransactionId("direct-" + rowIdx++);
-            d.setDate(tx.getTransactionDate() != null ? tx.getTransactionDate().toString() : "");
+            d.setDate((tx.getTransactionDate() != null ? tx.getTransactionDate() : lastValidDate).toString());
             d.setBankLedgerName(bankLedger);
             d.setAmount(tx.getAmount());
             d.setBankTransactionType(tx.getTransactionType() != null ? tx.getTransactionType() : "DEBIT");
