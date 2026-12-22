@@ -150,6 +150,21 @@ public class TallyPrimeService {
                             : "Connected! Found " + companies.size() + " open company(ies)."
             );
         } catch (Exception e) {
+            if (isAgentOnline(cfg)) {
+                List<String> cached = cfg.getCachedCompanies() != null ? cfg.getCachedCompanies() : List.of();
+                job.setStatus("SUCCESS");
+                job.setTotalCount(cached.size());
+                job.setMessage("Connected via Desktop Sync Agent. Cached open companies: " + cached.size());
+                syncJobRepository.save(job);
+                return Map.of(
+                        "connected", true,
+                        "url", "Desktop Sync Agent",
+                        "companies", cached,
+                        "message", cached.isEmpty()
+                                ? "Desktop Sync Agent is Online! Open a company in TallyPrime to sync masters."
+                                : "Connected via Desktop Sync Agent! Found " + cached.size() + " open company(ies)."
+                );
+            }
             String friendly = toFriendlyConnectionError(url, e);
             job.setStatus("FAILED");
             job.setErrorCount(1);
@@ -253,6 +268,21 @@ public class TallyPrimeService {
                     "message", job.getMessage()
             );
         } catch (Exception e) {
+            if (isAgentOnline(cfg)) {
+                List<String> cached = cfg.getCachedCompanies() != null ? cfg.getCachedCompanies() : List.of();
+                job.setStatus("SUCCESS");
+                job.setTotalCount(cached.size());
+                job.setMessage("Connected via Desktop Sync Agent. Cached open companies: " + cached.size());
+                syncJobRepository.save(job);
+                return Map.of(
+                        "connected", true,
+                        "url", "Desktop Sync Agent",
+                        "companies", cached,
+                        "message", cached.isEmpty()
+                                ? "Desktop Sync Agent is Online! Open a company in TallyPrime to sync masters."
+                                : "Connected via Desktop Sync Agent! Found " + cached.size() + " open company(ies)."
+                );
+            }
             String friendly = toFriendlyConnectionError(url, e);
             job.setStatus("FAILED");
             job.setErrorCount(1);
