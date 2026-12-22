@@ -276,6 +276,45 @@ export default function TallyAutoImport() {
               : 'Push to TallyPrime Failed',
         message: res.data?.message || 'Push completed.'
       });
+
+      // If queued for Desktop Sync Agent, poll until the agent reports the final TallyPrime result/error
+      if (pushStatus === 'QUEUED' && res.data?.jobId) {
+        const queuedJobId = res.data.jobId;
+        let attempts = 0;
+        const pollTimer = setInterval(async () => {
+          attempts += 1;
+          try {
+            const jobsRes = await api.get('/integrations/tally/jobs');
+            const list = jobsRes.data || [];
+            setHistoryJobs(list);
+            const matchedJob = list.find(j => j.id === queuedJobId);
+            if (matchedJob && matchedJob.status !== 'QUEUED' && matchedJob.status !== 'IN_PROGRESS') {
+              clearInterval(pollTimer);
+              setResult({
+                status: matchedJob.status,
+                message: matchedJob.message,
+                errors: matchedJob.errors || []
+              });
+              if (matchedJob.status === 'FAILED' || matchedJob.status === 'PARTIAL') {
+                setError(matchedJob.errors?.[0] || matchedJob.message || 'TallyPrime reported an error.');
+              }
+              setPopupModal({
+                isOpen: true,
+                status: matchedJob.status,
+                title: matchedJob.status === 'SUCCESS'
+                  ? 'Desktop Agent Synced to TallyPrime!'
+                  : matchedJob.status === 'PARTIAL'
+                    ? 'Partially Synced to TallyPrime'
+                    : 'TallyPrime Rejected Entries',
+                message: matchedJob.errors?.[0] || matchedJob.message
+              });
+            }
+          } catch {
+            // ignore transient poll error
+          }
+          if (attempts >= 10) clearInterval(pollTimer);
+        }, 3000);
+      }
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Failed to push entries to TallyPrime.');
     } finally {
@@ -759,7 +798,16 @@ export default function TallyAutoImport() {
                           </td>
                           <td style={{ color: '#cbd5e1', fontSize: '0.82rem' }}>{j.totalCount}</td>
                           <td style={{ color: '#34d399', fontSize: '0.82rem', fontWeight: 700 }}>{j.createdCount}</td>
-                          <td style={{ color: '#cbd5e1', fontSize: '0.8rem' }}>{j.message}</td>
+                          <td style={{ color: '#cbd5e1', fontSize: '0.8rem' }}>
+                            <div>{j.message}</div>
+                            {j.errors && j.errors.length > 0 && (
+                              <div style={{ color: '#f87171', fontSize: '0.75rem', marginTop: '0.25rem' }}>
+                                {j.errors.map((errMsg, idx) => (
+                                  <div key={idx}>• {errMsg}</div>
+                                ))}
+                              </div>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
