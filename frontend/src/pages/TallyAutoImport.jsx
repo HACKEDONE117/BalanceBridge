@@ -6,7 +6,7 @@ import Sidebar from '../components/Sidebar';
 import BridgeBackground from '../components/BridgeBackground';
 import {
   Upload, UploadCloud, Download, RefreshCw, CheckCircle2,
-  AlertTriangle, ExternalLink, Info, Wand2, Search, Zap
+  AlertTriangle, ExternalLink, Info, Wand2, Search, Zap, History, X
 } from 'lucide-react';
 
 export default function TallyAutoImport() {
@@ -32,6 +32,17 @@ export default function TallyAutoImport() {
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
 
+  const [activeSection, setActiveSection] = useState('REVIEW'); // REVIEW | PUSHED | HISTORY
+  const [pushedEntries, setPushedEntries] = useState([]);
+  const [historyJobs, setHistoryJobs] = useState([]);
+  const [popupModal, setPopupModal] = useState({ isOpen: false, status: 'SUCCESS', title: '', message: '' });
+
+  const loadHistory = () => {
+    api.get('/integrations/tally/jobs')
+      .then((res) => setHistoryJobs(res.data || []))
+      .catch(() => {});
+  };
+
   useEffect(() => {
     api.get('/integrations/tally/config')
       .then((res) => {
@@ -46,6 +57,7 @@ export default function TallyAutoImport() {
         }
       })
       .catch(() => {});
+    loadHistory();
   }, []);
 
   const handleFetchLedgers = async () => {
@@ -231,6 +243,39 @@ export default function TallyAutoImport() {
         }
       });
       setRowStatus(prev => ({ ...prev, ...statusMap }));
+
+      const pushStatus = res.data?.status;
+      const nowStr = new Date().toLocaleString();
+      if (pushStatus === 'QUEUED') {
+        setPushedEntries(prev => [
+          ...selectedDrafts.map(d => ({ ...d, pushStatus: 'QUEUED (Agent)', pushedAt: nowStr })),
+          ...prev
+        ]);
+      } else {
+        const syncedIds = new Set(
+          (res.data?.results || []).filter(r => r.status === 'SYNCED').map(r => r.transactionId)
+        );
+        const newlyPushed = selectedDrafts
+          .filter(d => syncedIds.has(d.transactionId))
+          .map(d => ({ ...d, pushStatus: 'PUSHED', pushedAt: nowStr }));
+        if (newlyPushed.length > 0) {
+          setPushedEntries(prev => [...newlyPushed, ...prev]);
+        }
+      }
+
+      loadHistory();
+      setPopupModal({
+        isOpen: true,
+        status: pushStatus,
+        title: pushStatus === 'QUEUED'
+          ? 'Entries Queued for TallyPrime!'
+          : pushStatus === 'SUCCESS'
+            ? 'Entries Successfully Pushed to TallyPrime!'
+            : pushStatus === 'PARTIAL'
+              ? 'Partially Pushed to TallyPrime'
+              : 'Push to TallyPrime Failed',
+        message: res.data?.message || 'Push completed.'
+      });
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Failed to push entries to TallyPrime.');
     } finally {
@@ -395,8 +440,51 @@ export default function TallyAutoImport() {
             </div>
           </form>
 
+          {/* Section Switcher Tabs: Review | Pushed Entries | Push History */}
+          <div style={{ display: 'flex', gap: '0.65rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setActiveSection('REVIEW')}
+              style={{
+                backgroundColor: activeSection === 'REVIEW' ? 'var(--primary)' : 'rgba(15, 26, 48, 0.78)',
+                color: activeSection === 'REVIEW' ? '#070d18' : '#cbd5e1',
+                border: activeSection === 'REVIEW' ? '1px solid var(--primary)' : '1px solid rgba(200, 155, 60, 0.3)',
+                fontWeight: activeSection === 'REVIEW' ? 700 : 500
+              }}
+            >
+              <Zap size={15} /> Statement Entries ({drafts.length})
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setActiveSection('PUSHED')}
+              style={{
+                backgroundColor: activeSection === 'PUSHED' ? 'var(--primary)' : 'rgba(15, 26, 48, 0.78)',
+                color: activeSection === 'PUSHED' ? '#070d18' : '#cbd5e1',
+                border: activeSection === 'PUSHED' ? '1px solid var(--primary)' : '1px solid rgba(200, 155, 60, 0.3)',
+                fontWeight: activeSection === 'PUSHED' ? 700 : 500
+              }}
+            >
+              <CheckCircle2 size={15} /> Pushed Entries ({pushedEntries.length})
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => { setActiveSection('HISTORY'); loadHistory(); }}
+              style={{
+                backgroundColor: activeSection === 'HISTORY' ? 'var(--primary)' : 'rgba(15, 26, 48, 0.78)',
+                color: activeSection === 'HISTORY' ? '#070d18' : '#cbd5e1',
+                border: activeSection === 'HISTORY' ? '1px solid var(--primary)' : '1px solid rgba(200, 155, 60, 0.3)',
+                fontWeight: activeSection === 'HISTORY' ? 700 : 500
+              }}
+            >
+              <History size={15} /> Push History ({historyJobs.length})
+            </button>
+          </div>
+
           {/* Step 3: Parsed Entries Preview & Push */}
-          {drafts.length > 0 && (
+          {activeSection === 'REVIEW' && drafts.length > 0 && (
             <>
               <datalist id="direct-all-ledgers">
                 {ledgers.map((l, i) => <option key={i} value={l.name} />)}
@@ -579,8 +667,149 @@ export default function TallyAutoImport() {
               </div>
             </>
           )}
+
+          {/* Pushed Entries Section */}
+          {activeSection === 'PUSHED' && (
+            <div className="card gold-frame" style={{ padding: 0, background: 'rgba(15, 26, 48, 0.78)', overflow: 'hidden', marginBottom: '1.25rem' }}>
+              <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid rgba(200, 155, 60, 0.25)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc', margin: 0 }}>
+                  Pushed Entries to TallyPrime ({pushedEntries.length})
+                </h3>
+              </div>
+              {pushedEntries.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '3rem', color: '#94a3b8', fontSize: '0.88rem' }}>
+                  Abhi tak koi entry push nahi hui hai. Statement upload karke <strong>Push Entries to TallyPrime</strong> dabayein.
+                </div>
+              ) : (
+                <div className="table-container" style={{ margin: 0, border: 'none' }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Narration</th>
+                        <th>Amount (₹)</th>
+                        <th>Voucher Type</th>
+                        <th>Tally Ledger</th>
+                        <th>Status</th>
+                        <th>Pushed Time</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pushedEntries.map((p, idx) => (
+                        <tr key={`${p.transactionId}-${idx}`}>
+                          <td style={{ color: '#94a3b8', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{p.date}</td>
+                          <td style={{ maxWidth: '260px', fontSize: '0.8rem', color: '#e2e8f0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.narration}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>
+                            <strong style={{ color: p.bankTransactionType === 'DEBIT' ? '#f87171' : '#34d399', fontSize: '0.82rem' }}>
+                              {p.bankTransactionType === 'DEBIT' ? 'Dr ' : 'Cr '}₹{Number(p.amount || 0).toLocaleString()}
+                            </strong>
+                          </td>
+                          <td><span className="badge badge-matched">{p.voucherType}</span></td>
+                          <td style={{ color: '#f8fafc', fontSize: '0.82rem' }}>{p.counterpartLedgerName}</td>
+                          <td><span className="badge badge-matched">{p.pushStatus}</span></td>
+                          <td style={{ color: '#94a3b8', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>{p.pushedAt}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Push History Section */}
+          {activeSection === 'HISTORY' && (
+            <div className="card gold-frame" style={{ padding: 0, background: 'rgba(15, 26, 48, 0.78)', overflow: 'hidden', marginBottom: '1.25rem' }}>
+              <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid rgba(200, 155, 60, 0.25)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc', margin: 0 }}>
+                  Tally Push & Export History ({historyJobs.length})
+                </h3>
+                <button type="button" className="btn btn-secondary" style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem' }} onClick={loadHistory}>
+                  <RefreshCw size={13} /> Refresh
+                </button>
+              </div>
+              {historyJobs.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '3rem', color: '#94a3b8', fontSize: '0.88rem' }}>
+                  No Tally push history found yet.
+                </div>
+              ) : (
+                <div className="table-container" style={{ margin: 0, border: 'none' }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date & Time</th>
+                        <th>Action</th>
+                        <th>Status</th>
+                        <th>Total</th>
+                        <th>Created</th>
+                        <th>Summary</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {historyJobs.map((j) => (
+                        <tr key={j.id}>
+                          <td style={{ color: '#94a3b8', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                            {j.createdAt ? new Date(j.createdAt).toLocaleString() : '-'}
+                          </td>
+                          <td style={{ color: '#f8fafc', fontSize: '0.82rem', fontWeight: 600 }}>{j.jobType}</td>
+                          <td>
+                            <span className={`badge ${j.status === 'SUCCESS' || j.status === 'QUEUED' ? 'badge-matched' : j.status === 'PARTIAL' ? 'badge-possible' : 'badge-unmatched'}`}>
+                              {j.status}
+                            </span>
+                          </td>
+                          <td style={{ color: '#cbd5e1', fontSize: '0.82rem' }}>{j.totalCount}</td>
+                          <td style={{ color: '#34d399', fontSize: '0.82rem', fontWeight: 700 }}>{j.createdCount}</td>
+                          <td style={{ color: '#cbd5e1', fontSize: '0.8rem' }}>{j.message}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Push Result Pop-up Modal */}
+      {popupModal.isOpen && (
+        <div className="modal-overlay">
+          <div className="modal-content gold-frame" style={{ maxWidth: '460px', width: '92%', background: '#0a1220', border: '1.5px solid rgba(200, 155, 60, 0.6)', textAlign: 'center', padding: '1.75rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '-0.5rem' }}>
+              <button className="close-btn" onClick={() => setPopupModal({ ...popupModal, isOpen: false })}>
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ marginBottom: '0.85rem' }}>
+              {popupModal.status === 'FAILED'
+                ? <AlertTriangle size={44} color="#f87171" />
+                : <CheckCircle2 size={44} color="#34d399" />}
+            </div>
+            <h3 style={{ color: '#f8fafc', fontSize: '1.15rem', fontWeight: 700, margin: '0 0 0.5rem 0' }}>
+              {popupModal.title}
+            </h3>
+            <p style={{ color: '#cbd5e1', fontSize: '0.88rem', lineHeight: 1.5, marginBottom: '1.35rem' }}>
+              {popupModal.message}
+            </p>
+            <div style={{ display: 'flex', gap: '0.65rem', justifyContent: 'center' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => { setPopupModal({ ...popupModal, isOpen: false }); setActiveSection('PUSHED'); }}
+              >
+                View Pushed Entries
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setPopupModal({ ...popupModal, isOpen: false })}
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
