@@ -30,7 +30,9 @@ export default function Sidebar() {
     location.pathname.startsWith('/reconcile') || location.pathname === '/history'
   );
   const [openReports, setOpenReports] = useState(false);
-  const [openIntegrations, setOpenIntegrations] = useState(false);
+  const [openIntegrations, setOpenIntegrations] = useState(
+    location.pathname.startsWith('/integrations') || location.pathname.startsWith('/tally-import')
+  );
 
   const handleConfirmLogout = () => {
     setShowLogoutConfirm(false);
@@ -145,7 +147,7 @@ export default function Sidebar() {
         <div>
           <button
             type="button"
-            className="nav-item"
+            className={`nav-item ${location.pathname.startsWith('/integrations') || location.pathname.startsWith('/tally-import') ? 'active' : ''}`}
             onClick={() => !collapsed && setOpenIntegrations(!openIntegrations)}
             title="Integrations"
             style={{ justifyContent: 'space-between' }}
@@ -158,12 +160,18 @@ export default function Sidebar() {
           </button>
           {!collapsed && openIntegrations && (
             <div className="nav-submenu">
-              <span className="nav-subitem" style={{ opacity: 0.7, cursor: 'default' }}>
-                <span>ERP Connectors</span>
-              </span>
-              <span className="nav-subitem" style={{ opacity: 0.7, cursor: 'default' }}>
-                <span>Accounting Formats</span>
-              </span>
+              <NavLink
+                to="/tally-import"
+                className={({ isActive }) => `nav-subitem ${isActive ? 'active' : ''}`}
+              >
+                <span>Bank → Tally Auto-Import</span>
+              </NavLink>
+              <NavLink
+                to="/integrations"
+                className={({ isActive }) => `nav-subitem ${isActive ? 'active' : ''}`}
+              >
+                <span>TallyPrime Settings</span>
+              </NavLink>
             </div>
           )}
         </div>

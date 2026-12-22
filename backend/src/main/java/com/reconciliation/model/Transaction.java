@@ -36,6 +36,13 @@ public class Transaction {
     private boolean isLocked = false;
     private String matchedPairId;
 
+    // Tally / Accounting sync tracking
+    private String externalRefId; // Tally GUID or deterministic REMOTEID
+    private String syncStatus; // SYNCED, EXPORTED, FAILED
+    private String syncError;
+    private String syncedLedgerName;
+    private String syncedVoucherType;
+
     public Transaction() {}
 
     // Getters and Setters
@@ -98,4 +105,19 @@ public class Transaction {
 
     public String getMatchedPairId() { return matchedPairId; }
     public void setMatchedPairId(String matchedPairId) { this.matchedPairId = matchedPairId; }
+
+    public String getExternalRefId() { return externalRefId; }
+    public void setExternalRefId(String externalRefId) { this.externalRefId = externalRefId; }
+
+    public String getSyncStatus() { return syncStatus; }
+    public void setSyncStatus(String syncStatus) { this.syncStatus = syncStatus; }
+
+    public String getSyncError() { return syncError; }
+    public void setSyncError(String syncError) { this.syncError = syncError; }
+
+    public String getSyncedLedgerName() { return syncedLedgerName; }
+    public void setSyncedLedgerName(String syncedLedgerName) { this.syncedLedgerName = syncedLedgerName; }
+
+    public String getSyncedVoucherType() { return syncedVoucherType; }
+    public void setSyncedVoucherType(String syncedVoucherType) { this.syncedVoucherType = syncedVoucherType; }
 }

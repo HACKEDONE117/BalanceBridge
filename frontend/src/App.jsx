@@ -11,6 +11,8 @@ import NewReconciliation from './pages/NewReconciliation';
 import Results from './pages/Results';
 import History from './pages/History';
 import Admin from './pages/Admin';
+import Integrations from './pages/Integrations';
+import TallyAutoImport from './pages/TallyAutoImport';
 
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useContext(AuthContext);
@@ -34,6 +36,8 @@ export default function App() {
               <Route path="/reconcile/new" element={<ProtectedRoute><NewReconciliation /></ProtectedRoute>} />
               <Route path="/reconcile/:id" element={<ProtectedRoute><Results /></ProtectedRoute>} />
               <Route path="/history" element={<ProtectedRoute><History /></ProtectedRoute>} />
+              <Route path="/integrations" element={<ProtectedRoute><Integrations /></ProtectedRoute>} />
+              <Route path="/tally-import" element={<ProtectedRoute><TallyAutoImport /></ProtectedRoute>} />
               <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
 
               <Route path="*" element={<Navigate to="/" replace />} />

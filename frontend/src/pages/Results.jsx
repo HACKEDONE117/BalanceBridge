@@ -4,7 +4,8 @@ import api from '../services/api';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import BridgeBackground from '../components/BridgeBackground';
-import { Download, Check, X, Info, FileSpreadsheet, FileText, Filter, Search, ArrowLeftRight, Eye, CheckCircle2 } from 'lucide-react';
+import { Download, Check, X, Info, FileSpreadsheet, FileText, Filter, Search, ArrowLeftRight, Eye, CheckCircle2, UploadCloud } from 'lucide-react';
+import TallySyncModal from '../components/TallySyncModal';
 
 import StatusDonutChart from '../components/charts/StatusDonutChart';
 import DebitCreditBalanceChart from '../components/charts/DebitCreditBalanceChart';
@@ -19,6 +20,7 @@ export default function Results() {
   const [activeTab, setActiveTab] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [showTallyModal, setShowTallyModal] = useState(false);
 
   // Inspector Modal State
   const [inspectorModal, setInspectorModal] = useState({
@@ -173,7 +175,14 @@ export default function Results() {
               </p>
             </div>
 
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <button
+                onClick={() => setShowTallyModal(true)}
+                className="btn btn-secondary"
+                style={{ borderColor: 'rgba(200, 155, 60, 0.55)', color: 'var(--primary)', fontWeight: 700 }}
+              >
+                <UploadCloud size={16} /> Sync to Tally / XML
+              </button>
               <button onClick={handleDownloadPdf} className="btn btn-secondary" style={{ borderColor: 'rgba(200, 155, 60, 0.35)' }}>
                 <FileText size={16} /> Export PDF Report
               </button>
@@ -350,7 +359,27 @@ export default function Results() {
                             </span>
                           </td>
                           <td style={{ color: '#94a3b8', fontSize: '0.85rem' }}>{tx.referenceNumber || '-'}</td>
-                          <td>{getStatusBadge(tx.status)}</td>
+                          <td>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', alignItems: 'flex-start' }}>
+                              {getStatusBadge(tx.status)}
+                              {tx.syncStatus && (
+                                <span
+                                  title={tx.syncError || (tx.syncedLedgerName ? `Ledger: ${tx.syncedLedgerName}` : '')}
+                                  style={{
+                                    fontSize: '0.68rem',
+                                    fontWeight: 700,
+                                    padding: '0.1rem 0.45rem',
+                                    borderRadius: '10px',
+                                    background: tx.syncStatus === 'SYNCED' ? 'rgba(34, 197, 94, 0.14)' : tx.syncStatus === 'EXPORTED' ? 'rgba(56, 189, 248, 0.14)' : 'rgba(239, 68, 68, 0.14)',
+                                    color: tx.syncStatus === 'SYNCED' ? '#34d399' : tx.syncStatus === 'EXPORTED' ? '#38bdf8' : '#f87171',
+                                    border: `1px solid ${tx.syncStatus === 'SYNCED' ? 'rgba(34, 197, 94, 0.35)' : tx.syncStatus === 'EXPORTED' ? 'rgba(56, 189, 248, 0.35)' : 'rgba(239, 68, 68, 0.35)'}`
+                                  }}
+                                >
+                                  Tally: {tx.syncStatus}
+                                </span>
+                              )}
+                            </div>
+                          </td>
                           <td>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                               {match ? (
@@ -492,6 +521,12 @@ export default function Results() {
             </div>
           </div>
         )}
+        <TallySyncModal
+          isOpen={showTallyModal}
+          onClose={() => setShowTallyModal(false)}
+          reconciliationId={id}
+          onComplete={loadData}
+        />
       </div>
     </div>
   );

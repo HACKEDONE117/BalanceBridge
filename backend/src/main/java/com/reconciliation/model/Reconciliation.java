@@ -21,6 +21,9 @@ public class Reconciliation {
 
     private String accountingFileId;
     private String bankFileId;
+    private String sourceSystem = "MANUAL"; // MANUAL, TALLY
+    private String bankLedgerName;
+    private String lastSyncJobId;
 
     private String status; // DRAFT, PROCESSING, COMPLETED, FAILED
 
@@ -58,6 +61,15 @@ public class Reconciliation {
 
     public String getBankFileId() { return bankFileId; }
     public void setBankFileId(String bankFileId) { this.bankFileId = bankFileId; }
+
+    public String getSourceSystem() { return sourceSystem; }
+    public void setSourceSystem(String sourceSystem) { this.sourceSystem = sourceSystem; }
+
+    public String getBankLedgerName() { return bankLedgerName; }
+    public void setBankLedgerName(String bankLedgerName) { this.bankLedgerName = bankLedgerName; }
+
+    public String getLastSyncJobId() { return lastSyncJobId; }
+    public void setLastSyncJobId(String lastSyncJobId) { this.lastSyncJobId = lastSyncJobId; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
