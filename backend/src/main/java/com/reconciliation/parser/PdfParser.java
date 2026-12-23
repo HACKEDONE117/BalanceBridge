@@ -64,12 +64,13 @@ public class PdfParser {
                 String upperLine = trimmed.toUpperCase();
                 if (upperLine.contains("CLOSING BALANCE") || upperLine.contains("OPENING BALANCE") ||
                     upperLine.contains("WITHDRAWAL AMT") || upperLine.contains("DEPOSIT AMT") ||
+                    upperLine.contains("WITHDRAWAL (DR)") || upperLine.contains("AVAILABLE BALANCE") ||
                     upperLine.contains("PARTICULAR") || upperLine.contains("DEBIT(NAVE)") || upperLine.contains("CREDIT(JAMA)")) {
                     continue;
                 }
 
-                // Check if line starts with a date pattern (e.g., 01/04/25, 01/04/2025, 1-Apr-2025)
-                Matcher dateMatcher = Pattern.compile("^(\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|\\d{1,2}\\s+[A-Za-z]{3}\\s+\\d{2,4})").matcher(trimmed);
+                // Check if line starts with a date pattern OR optional S.No + Transaction ID + Date (e.g., "1 S8782592 01-Nov-2026 ...")
+                Matcher dateMatcher = Pattern.compile("^(?:\\d+\\s+(?:[A-Za-z0-9]+\\s+)?)?(\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|\\d{1,2}[\\s-][A-Za-z]{3}[\\s-]\\d{2,4})").matcher(trimmed);
 
                 if (dateMatcher.find()) {
                     // Flush previous transaction
