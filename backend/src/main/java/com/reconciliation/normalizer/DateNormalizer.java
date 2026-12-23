@@ -35,10 +35,14 @@ public class DateNormalizer {
             return null;
         }
 
-        String cleaned = dateStr.trim();
+        String cleaned = dateStr.replaceAll("[\\r\\n]+", " ")
+                .replaceAll("-\\s+", "-")
+                .replaceAll("\\s+-", "-")
+                .replaceAll("\\s+", " ")
+                .trim();
         if (cleaned.contains(" ")) {
             String firstPart = cleaned.split(" ")[0];
-            if (firstPart.length() >= 6) {
+            if (firstPart.length() >= 8 && firstPart.matches(".*\\d{2,4}$")) {
                 cleaned = firstPart;
             }
         }

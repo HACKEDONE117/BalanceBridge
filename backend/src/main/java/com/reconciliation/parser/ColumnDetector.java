@@ -28,7 +28,7 @@ public class ColumnDetector {
     );
 
     private static final List<String> REF_HEADERS = Arrays.asList(
-            "reference", "utr", "ref no", "ref.no.", "chq./ref.no.", "chq/ref.no.", "chq./ref.no", "reference number", "utr number", "chq no", "cheque no", "instrument no", "txn id"
+            "reference", "utr", "ref no", "ref.no.", "chq./ref.no.", "chq/ref.no.", "chq./ref.no", "reference number", "utr number", "chq no", "cheque no", "instrument no", "txn id", "transaction id"
     );
 
     private static final List<String> BALANCE_HEADERS = Arrays.asList(
