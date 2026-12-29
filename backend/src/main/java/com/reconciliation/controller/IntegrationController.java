@@ -239,10 +239,11 @@ public class IntegrationController {
                                                       @RequestParam("file") MultipartFile file,
                                                       @RequestParam(value = "password", required = false) String password,
                                                       @RequestParam(value = "companyName", required = false) String companyName,
-                                                      @RequestParam(value = "bankLedgerName", required = false) String bankLedgerName) {
+                                                      @RequestParam(value = "bankLedgerName", required = false) String bankLedgerName,
+                                                      @RequestParam(value = "bankFormat", required = false, defaultValue = "AUTO") String bankFormat) {
         try {
             return ResponseEntity.ok(tallyPrimeService.parseBankStatementToDrafts(
-                    userIdFromHeader(token), file, password, companyName, bankLedgerName));
+                    userIdFromHeader(token), file, password, companyName, bankLedgerName, bankFormat));
         } catch (Exception e) {
             logger.error("Direct Tally bank statement parse error", e);
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));

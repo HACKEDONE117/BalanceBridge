@@ -27,8 +27,12 @@ public class ColumnDetector {
             "amount", "txn amount", "net amount", "total", "val"
     );
 
+    private static final List<String> CHEQUE_HEADERS = Arrays.asList(
+            "cheque no", "chq no", "chq. no", "cheque number", "instrument no"
+    );
+
     private static final List<String> REF_HEADERS = Arrays.asList(
-            "reference", "utr", "ref no", "ref.no.", "chq./ref.no.", "chq/ref.no.", "chq./ref.no", "reference number", "utr number", "chq no", "cheque no", "instrument no", "txn id", "transaction id"
+            "transaction id", "txn id", "reference", "utr", "ref no", "ref.no.", "chq./ref.no.", "chq/ref.no.", "chq./ref.no", "reference number", "utr number", "chq no", "cheque no", "instrument no"
     );
 
     private static final List<String> BALANCE_HEADERS = Arrays.asList(
@@ -53,6 +57,8 @@ public class ColumnDetector {
                 mapping.put("amount", i);
             } else if (!mapping.containsKey("reference") && containsAny(header, REF_HEADERS)) {
                 mapping.put("reference", i);
+            } else if (!mapping.containsKey("cheque") && containsAny(header, CHEQUE_HEADERS)) {
+                mapping.put("cheque", i);
             } else if (!mapping.containsKey("balance") && containsAny(header, BALANCE_HEADERS)) {
                 mapping.put("balance", i);
             }

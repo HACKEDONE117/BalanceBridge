@@ -18,6 +18,7 @@ export default function TallyAutoImport() {
 
   const [bankFile, setBankFile] = useState(null);
   const [pdfPassword, setPdfPassword] = useState('');
+  const [bankFormat, setBankFormat] = useState('AUTO');
   const [parsing, setParsing] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -86,6 +87,7 @@ export default function TallyAutoImport() {
     try {
       const fd = new FormData();
       fd.append('file', bankFile);
+      fd.append('bankFormat', bankFormat);
       if (pdfPassword) fd.append('password', pdfPassword);
       if (companyName) fd.append('companyName', companyName.trim());
       if (bankLedgerName) fd.append('bankLedgerName', bankLedgerName.trim());
@@ -440,6 +442,28 @@ export default function TallyAutoImport() {
                     2
                   </span>
                   <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc', margin: 0 }}>Upload Bank Statement</h3>
+                </div>
+
+                <div className="form-group" style={{ marginBottom: '0.75rem' }}>
+                  <label style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Select Bank Statement Format</label>
+                  <select
+                    value={bankFormat}
+                    onChange={(e) => setBankFormat(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '0.5rem 0.65rem',
+                      fontSize: '0.82rem',
+                      borderRadius: '8px',
+                      background: 'rgba(7, 13, 24, 0.85)',
+                      color: '#f8fafc',
+                      border: '1px solid rgba(200, 155, 60, 0.4)'
+                    }}
+                  >
+                    <option value="AUTO">Auto Detect Format</option>
+                    <option value="ICICI">ICICI Bank</option>
+                    <option value="HDFC">HDFC Bank</option>
+                    <option value="OTHER">Other / Generic Bank</option>
+                  </select>
                 </div>
 
                 <div style={{ border: '1.5px dashed rgba(200, 155, 60, 0.45)', borderRadius: '12px', padding: '1.5rem 1rem', textAlign: 'center', backgroundColor: 'rgba(7, 13, 24, 0.65)', marginBottom: '0.75rem' }}>

@@ -105,9 +105,9 @@ public class CsvParser {
     }
 
     private int findHeaderRow(List<String[]> rows) {
-        for (int i = 0; i < Math.min(15, rows.size()); i++) {
+        for (int i = 0; i < Math.min(40, rows.size()); i++) {
             Map<String, Integer> detected = columnDetector.autoDetectColumns(Arrays.asList(rows.get(i)));
-            if (detected.containsKey("date") || detected.containsKey("amount") || detected.containsKey("debit")) {
+            if (detected.containsKey("date") && (detected.containsKey("debit") || detected.containsKey("credit") || detected.containsKey("amount"))) {
                 return i;
             }
         }

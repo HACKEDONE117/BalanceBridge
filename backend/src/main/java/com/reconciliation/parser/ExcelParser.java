@@ -107,7 +107,7 @@ public class ExcelParser {
     }
 
     private int findHeaderRow(Sheet sheet) {
-        for (int i = 0; i <= Math.min(15, sheet.getLastRowNum()); i++) {
+        for (int i = 0; i <= Math.min(40, sheet.getLastRowNum()); i++) {
             Row row = sheet.getRow(i);
             if (row == null) continue;
             List<String> cells = new ArrayList<>();
@@ -115,7 +115,7 @@ public class ExcelParser {
                 cells.add(getCellValueAsString(c));
             }
             Map<String, Integer> detected = columnDetector.autoDetectColumns(cells);
-            if (detected.containsKey("date") || detected.containsKey("amount") || detected.containsKey("debit")) {
+            if (detected.containsKey("date") && (detected.containsKey("debit") || detected.containsKey("credit") || detected.containsKey("amount"))) {
                 return i;
             }
         }

@@ -4,30 +4,40 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 @Component
 public class DateNormalizer {
 
+    private static DateTimeFormatter fmt(String pattern) {
+        return new DateTimeFormatterBuilder()
+                .parseCaseInsensitive()
+                .appendPattern(pattern)
+                .toFormatter(Locale.ENGLISH);
+    }
+
     private static final List<DateTimeFormatter> FORMATTERS = Arrays.asList(
-            DateTimeFormatter.ofPattern("yyyy-MM-dd"),
-            DateTimeFormatter.ofPattern("dd/MM/yyyy"),
-            DateTimeFormatter.ofPattern("dd/MM/yy"),    // Added 01/04/25 format
-            DateTimeFormatter.ofPattern("dd-MM-yyyy"),
-            DateTimeFormatter.ofPattern("dd-MM-yy"),
-            DateTimeFormatter.ofPattern("MM/dd/yyyy"),
-            DateTimeFormatter.ofPattern("MM/dd/yy"),
-            DateTimeFormatter.ofPattern("yyyy/MM/dd"),
-            DateTimeFormatter.ofPattern("dd-MMM-yyyy"),
-            DateTimeFormatter.ofPattern("dd-MMM-yy"),
-            DateTimeFormatter.ofPattern("dd MMM yyyy"),
-            DateTimeFormatter.ofPattern("d MMM yyyy"),
-            DateTimeFormatter.ofPattern("d-MMM-yyyy"),
-            DateTimeFormatter.ofPattern("dd.MM.yyyy"),
-            DateTimeFormatter.ofPattern("dd.MM.yy"),
-            DateTimeFormatter.ofPattern("yyyy.MM.dd")
+            fmt("yyyy-MM-dd"),
+            fmt("dd/MM/yyyy"),
+            fmt("dd/MM/yy"),
+            fmt("dd-MM-yyyy"),
+            fmt("dd-MM-yy"),
+            fmt("MM/dd/yyyy"),
+            fmt("MM/dd/yy"),
+            fmt("yyyy/MM/dd"),
+            fmt("dd-MMM-yyyy"),
+            fmt("dd-MMM-yy"),
+            fmt("dd MMM yyyy"),
+            fmt("d MMM yyyy"),
+            fmt("d-MMM-yyyy"),
+            fmt("d-MMM-yy"),
+            fmt("dd.MM.yyyy"),
+            fmt("dd.MM.yy"),
+            fmt("yyyy.MM.dd")
     );
 
     public LocalDate normalizeDate(String dateStr) {
@@ -54,9 +64,9 @@ public class DateNormalizer {
             }
         }
 
-        // RegEx fallback for date embedded inside string
+        // RegEx fallback for date embedded inside string (numeric or dd-MMM-yyyy)
         java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("(\\d{1,2}[/\\.\\-]\\d{1,2}[/\\.\\-]\\d{2,4})").matcher(dateStr);
+                .compile("(\\d{1,2}[/\\.\\-](?:\\d{1,2}|[A-Za-z]{3})[/\\.\\-]\\d{2,4})").matcher(cleaned);
         if (matcher.find()) {
             String extracted = matcher.group(1);
             for (DateTimeFormatter formatter : FORMATTERS) {

@@ -25,6 +25,7 @@ export default function NewReconciliation() {
   const [bankFile, setBankFile] = useState(null);
   const [accPassword, setAccPassword] = useState('');
   const [bankPassword, setBankPassword] = useState('');
+  const [bankFormat, setBankFormat] = useState('AUTO');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [stepStatus, setStepStatus] = useState('');
@@ -107,6 +108,7 @@ export default function NewReconciliation() {
       setStepStatus('Uploading & parsing Bank Statement...');
       const bankFormData = new FormData();
       bankFormData.append('file', bankFile);
+      bankFormData.append('bankFormat', bankFormat);
       if (bankPassword) bankFormData.append('password', bankPassword);
       await api.post(`/reconciliations/${reconId}/bank-file`, bankFormData);
 
@@ -328,9 +330,31 @@ export default function NewReconciliation() {
                     <Settings size={12} /> Map Columns
                   </button>
                 </div>
-                <p style={{ fontSize: '0.8rem', color: 'rgba(148, 163, 184, 0.8)', marginBottom: '1rem' }}>
+                <p style={{ fontSize: '0.8rem', color: 'rgba(148, 163, 184, 0.8)', marginBottom: '0.75rem' }}>
                   Bank statement export (.xlsx, .xls, .csv, .pdf)
                 </p>
+
+                <div className="form-group" style={{ marginBottom: '0.9rem' }}>
+                  <label style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Select Bank Statement Format</label>
+                  <select
+                    value={bankFormat}
+                    onChange={(e) => setBankFormat(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '0.5rem 0.65rem',
+                      fontSize: '0.82rem',
+                      borderRadius: '8px',
+                      background: 'rgba(7, 13, 24, 0.85)',
+                      color: '#f8fafc',
+                      border: '1px solid rgba(200, 155, 60, 0.4)'
+                    }}
+                  >
+                    <option value="AUTO">Auto Detect Format</option>
+                    <option value="ICICI">ICICI Bank</option>
+                    <option value="HDFC">HDFC Bank</option>
+                    <option value="OTHER">Other / Generic Bank</option>
+                  </select>
+                </div>
 
                 <div style={{ border: '1.5px dashed rgba(200, 155, 60, 0.45)', borderRadius: '12px', padding: '2rem 1rem', textAlign: 'center', backgroundColor: 'rgba(7, 13, 24, 0.65)', marginBottom: '1rem' }}>
                   <Upload size={32} style={{ color: 'var(--primary)', marginBottom: '0.5rem' }} />

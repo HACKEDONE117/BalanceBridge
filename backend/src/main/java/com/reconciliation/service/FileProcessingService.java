@@ -36,6 +36,10 @@ public class FileProcessingService {
     }
 
     public StoredFile processAndSaveFile(String reconciliationId, String sourceType, MultipartFile file, Map<String, String> userMappings, String pdfPassword) throws Exception {
+        return processAndSaveFile(reconciliationId, sourceType, file, userMappings, pdfPassword, "AUTO");
+    }
+
+    public StoredFile processAndSaveFile(String reconciliationId, String sourceType, MultipartFile file, Map<String, String> userMappings, String pdfPassword, String bankFormat) throws Exception {
         String filename = file.getOriginalFilename();
         if (filename == null) filename = "file";
 
@@ -62,8 +66,9 @@ public class FileProcessingService {
             storedFile.setProcessingMethod("CSV_PARSER");
             parsedTransactions = csvParser.parseCsv(is, reconciliationId, storedFile.getId(), sourceType, userMappings);
         } else if (ext.equals("pdf")) {
-            storedFile.setProcessingMethod("PDF_TEXT_EXTRACTION");
-            parsedTransactions = pdfParser.parsePdf(is, reconciliationId, storedFile.getId(), sourceType, pdfPassword);
+            String fmt = (bankFormat != null && !bankFormat.isBlank()) ? bankFormat.trim().toUpperCase() : "AUTO";
+            storedFile.setProcessingMethod("ICICI".equals(fmt) ? "ICICI_PDF_TABLE_PARSER" : "PDF_TEXT_EXTRACTION");
+            parsedTransactions = pdfParser.parsePdf(is, reconciliationId, storedFile.getId(), sourceType, pdfPassword, fmt);
         } else {
             throw new IllegalArgumentException("Unsupported file type: " + ext);
         }

@@ -9,6 +9,7 @@ import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.springframework.stereotype.Component;
 
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.time.LocalDate;
 import java.util.*;
@@ -21,24 +22,38 @@ public class PdfParser {
     private final DateNormalizer dateNormalizer;
     private final AmountNormalizer amountNormalizer;
     private final DescriptionNormalizer descriptionNormalizer;
+    private final IciciPdfParser iciciPdfParser;
 
     public PdfParser(DateNormalizer dateNormalizer, AmountNormalizer amountNormalizer,
-                     DescriptionNormalizer descriptionNormalizer) {
+                     DescriptionNormalizer descriptionNormalizer, IciciPdfParser iciciPdfParser) {
         this.dateNormalizer = dateNormalizer;
         this.amountNormalizer = amountNormalizer;
         this.descriptionNormalizer = descriptionNormalizer;
+        this.iciciPdfParser = iciciPdfParser;
     }
 
     public List<Transaction> parsePdf(InputStream inputStream, String reconciliationId, String fileId, String sourceType, String pdfPassword) throws Exception {
+        return parsePdf(inputStream, reconciliationId, fileId, sourceType, pdfPassword, "AUTO");
+    }
+
+    public List<Transaction> parsePdf(InputStream inputStream, String reconciliationId, String fileId, String sourceType, String pdfPassword, String bankFormat) throws Exception {
+        byte[] pdfBytes = inputStream.readAllBytes();
+        String fmt = bankFormat != null ? bankFormat.trim().toUpperCase() : "AUTO";
+
+        // Explicit ICICI Bank selection -> use coordinate-aware ICICI table parser directly
+        if ("ICICI".equals(fmt)) {
+            return iciciPdfParser.parseIciciPdf(pdfBytes, reconciliationId, fileId, sourceType, pdfPassword);
+        }
+
         List<Transaction> transactions = new ArrayList<>();
 
         PDDocument document = null;
         try {
             if (pdfPassword != null && !pdfPassword.trim().isEmpty()) {
-                document = PDDocument.load(inputStream, pdfPassword.trim());
+                document = PDDocument.load(new ByteArrayInputStream(pdfBytes), pdfPassword.trim());
             } else {
                 try {
-                    document = PDDocument.load(inputStream);
+                    document = PDDocument.load(new ByteArrayInputStream(pdfBytes));
                 } catch (InvalidPasswordException ipe) {
                     throw new IllegalArgumentException("PDF is password protected. Please provide the PDF password.");
                 }
@@ -47,6 +62,20 @@ public class PdfParser {
             PDFTextStripper stripper = new PDFTextStripper();
             stripper.setSortByPosition(true);
             String pdfText = stripper.getText(document);
+
+            // Auto-detect ICICI 8-column table format before falling back to generic line parser
+            if ("AUTO".equals(fmt) && iciciPdfParser.looksLikeIciciFormat(pdfText)) {
+                document.close();
+                document = null;
+                List<Transaction> iciciTxns = iciciPdfParser.parseIciciPdf(pdfBytes, reconciliationId, fileId, sourceType, pdfPassword);
+                if (!iciciTxns.isEmpty()) {
+                    return iciciTxns;
+                }
+                // Re-open for generic fallback if ICICI parser extracted nothing
+                document = (pdfPassword != null && !pdfPassword.trim().isEmpty())
+                        ? PDDocument.load(new ByteArrayInputStream(pdfBytes), pdfPassword.trim())
+                        : PDDocument.load(new ByteArrayInputStream(pdfBytes));
+            }
 
             String[] lines = pdfText.split("\\r?\\n");
             int rowNum = 0;

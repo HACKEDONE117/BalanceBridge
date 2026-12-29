@@ -607,6 +607,15 @@ public class TallyPrimeService {
                                                           String pdfPassword,
                                                           String overrideCompany,
                                                           String overrideBankLedger) throws Exception {
+        return parseBankStatementToDrafts(userId, file, pdfPassword, overrideCompany, overrideBankLedger, "AUTO");
+    }
+
+    public Map<String, Object> parseBankStatementToDrafts(String userId,
+                                                          MultipartFile file,
+                                                          String pdfPassword,
+                                                          String overrideCompany,
+                                                          String overrideBankLedger,
+                                                          String bankFormat) throws Exception {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Please upload a bank statement file (.xlsx, .xls, .csv, or .pdf).");
         }
@@ -627,7 +636,7 @@ public class TallyPrimeService {
             } else if ("csv".equals(ext)) {
                 parsed = csvParser.parseCsv(is, "DIRECT_TALLY", "DIRECT_FILE", "BANK", null);
             } else if ("pdf".equals(ext)) {
-                parsed = pdfParser.parsePdf(is, "DIRECT_TALLY", "DIRECT_FILE", "BANK", pdfPassword);
+                parsed = pdfParser.parsePdf(is, "DIRECT_TALLY", "DIRECT_FILE", "BANK", pdfPassword, bankFormat);
             } else {
                 throw new IllegalArgumentException("Unsupported file type: ." + ext + ". Upload .xlsx, .xls, .csv, or .pdf.");
             }

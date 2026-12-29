@@ -158,9 +158,10 @@ public class ReconciliationController {
     @PostMapping("/{id}/bank-file")
     public ResponseEntity<?> uploadBankFile(@PathVariable String id,
                                             @RequestParam("file") MultipartFile file,
-                                            @RequestParam(value = "password", required = false) String password) {
+                                            @RequestParam(value = "password", required = false) String password,
+                                            @RequestParam(value = "bankFormat", required = false, defaultValue = "AUTO") String bankFormat) {
         try {
-            StoredFile storedFile = fileProcessingService.processAndSaveFile(id, "BANK", file, null, password);
+            StoredFile storedFile = fileProcessingService.processAndSaveFile(id, "BANK", file, null, password, bankFormat);
 
             Optional<Reconciliation> reconOpt = reconciliationRepository.findById(id);
             if (reconOpt.isPresent()) {
