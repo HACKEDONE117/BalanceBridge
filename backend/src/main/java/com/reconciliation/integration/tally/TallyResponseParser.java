@@ -256,7 +256,11 @@ public class TallyResponseParser {
                     if (txt != null && !txt.isBlank()) errs.add(txt.trim());
                 }
                 if (!errs.isEmpty()) {
-                    result.setLineError(String.join(" | ", errs));
+                    String joined = String.join(" | ", errs);
+                    if (joined.toLowerCase().contains("voucher date is missing")) {
+                        joined += " (Note: TallyPrime Educational Mode ONLY allows 1st, 2nd, and last day of a month — any other date triggers 'Voucher date is missing'. Also verify your Tally Financial Year via Alt+F2.)";
+                    }
+                    result.setLineError(joined);
                 }
             }
             // Some Tally errors omit <ERRORS> count when returning <LINEERROR> or <STATUS>0</STATUS>

@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.util.List;
 import java.util.Locale;
 
@@ -13,6 +14,16 @@ import java.util.Locale;
 public class TallyXmlBuilder {
 
     private static final DateTimeFormatter TALLY_DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
+    private static final List<DateTimeFormatter> INPUT_DATE_FMTS = List.of(
+            DateTimeFormatter.ISO_LOCAL_DATE,
+            DateTimeFormatter.ofPattern("yyyyMMdd"),
+            new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("dd-MMM-yyyy").toFormatter(Locale.ENGLISH),
+            new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("dd-MMM-yy").toFormatter(Locale.ENGLISH),
+            DateTimeFormatter.ofPattern("dd-MM-yyyy"),
+            DateTimeFormatter.ofPattern("dd/MM/yyyy"),
+            DateTimeFormatter.ofPattern("dd-MM-yy"),
+            DateTimeFormatter.ofPattern("dd/MM/yy")
+    );
 
     public String buildListCompaniesRequest() {
         return """
@@ -250,19 +261,28 @@ public class TallyXmlBuilder {
         return "Others";
     }
 
-    private String formatDateForTally(String isoDate) {
-        if (isoDate == null || isoDate.isBlank()) {
+    private String formatDateForTally(String rawDate) {
+        if (rawDate == null || rawDate.isBlank()) {
             return LocalDate.now().format(TALLY_DATE_FMT);
         }
-        try {
-            return LocalDate.parse(isoDate.trim()).format(TALLY_DATE_FMT);
-        } catch (Exception e) {
-            String digits = isoDate.replaceAll("[^0-9]", "");
-            if (digits.length() == 8) {
+        String cleaned = rawDate.replaceAll("[\\r\\n]+", " ")
+                .replaceAll("\\s*-\\s*", "-")
+                .trim();
+        for (DateTimeFormatter fmt : INPUT_DATE_FMTS) {
+            try {
+                return LocalDate.parse(cleaned, fmt).format(TALLY_DATE_FMT);
+            } catch (Exception ignored) {}
+        }
+        String digits = cleaned.replaceAll("[^0-9]", "");
+        if (digits.length() == 8) {
+            // Only accept digits directly if they already look like YYYYMMDD
+            if (digits.startsWith("20") || digits.startsWith("19")) {
                 return digits;
             }
-            return LocalDate.now().format(TALLY_DATE_FMT);
+            // Otherwise assume DDMMYYYY and convert to YYYYMMDD
+            return digits.substring(4, 8) + digits.substring(2, 4) + digits.substring(0, 2);
         }
+        return LocalDate.now().format(TALLY_DATE_FMT);
     }
 
     private String safe(String s) {

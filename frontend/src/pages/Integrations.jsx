@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import api from '../services/api';
+import { AuthContext } from '../context/AuthContext';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import BridgeBackground from '../components/BridgeBackground';
@@ -9,6 +10,9 @@ import {
 } from 'lucide-react';
 
 export default function Integrations() {
+  const { user } = useContext(AuthContext);
+  const currentUserKey = user?.userId || user?.email || '';
+
   const [config, setConfig] = useState({
     tallyHost: 'http://localhost',
     tallyPort: 9000,
@@ -35,8 +39,29 @@ export default function Integrations() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    loadAll();
-  }, []);
+    // Reset account-specific state before fetching so previous account data never flashes
+    setConfig({
+      tallyHost: 'http://localhost',
+      tallyPort: 9000,
+      companyName: '',
+      bankLedgerName: '',
+      defaultExpenseLedger: 'Bank Charges',
+      defaultIncomeLedger: 'Bank Interest Received',
+      defaultSuspenseLedger: 'Suspense A/c',
+      enabled: true
+    });
+    setCompanies([]);
+    setLedgers([]);
+    setRules([]);
+    setJobs([]);
+    setAgentOnline(false);
+    setTestResult(null);
+    setNotice('');
+    setError('');
+    if (currentUserKey) {
+      loadAll();
+    }
+  }, [currentUserKey]);
 
   const loadAll = async () => {
     try {
@@ -66,8 +91,14 @@ export default function Integrations() {
     setError('');
     try {
       const res = await api.put('/integrations/tally/config', {
-        ...config,
-        tallyPort: Number(config.tallyPort) || 9000
+        tallyHost: config.tallyHost,
+        tallyPort: Number(config.tallyPort) || 9000,
+        companyName: config.companyName,
+        bankLedgerName: config.bankLedgerName,
+        defaultExpenseLedger: config.defaultExpenseLedger,
+        defaultIncomeLedger: config.defaultIncomeLedger,
+        defaultSuspenseLedger: config.defaultSuspenseLedger,
+        enabled: config.enabled
       });
       setConfig(prev => ({ ...prev, ...res.data }));
       setNotice('TallyPrime settings saved successfully.');

@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useContext } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
+import { AuthContext } from '../context/AuthContext';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import BridgeBackground from '../components/BridgeBackground';
@@ -10,6 +11,9 @@ import {
 } from 'lucide-react';
 
 export default function TallyAutoImport() {
+  const { user } = useContext(AuthContext);
+  const currentUserKey = user?.userId || user?.email || '';
+
   const [companyName, setCompanyName] = useState('');
   const [bankLedgerName, setBankLedgerName] = useState('');
   const [tallyUrl, setTallyUrl] = useState('http://localhost:9000');
@@ -45,6 +49,18 @@ export default function TallyAutoImport() {
   };
 
   useEffect(() => {
+    setCompanyName('');
+    setBankLedgerName('');
+    setLedgers([]);
+    setDrafts([]);
+    setPushedEntries([]);
+    setHistoryJobs([]);
+    setSelectedIds(new Set());
+    setRowStatus({});
+    setResult(null);
+    setError('');
+    if (!currentUserKey) return;
+
     api.get('/integrations/tally/config')
       .then((res) => {
         const cfg = res.data?.config || res.data;
@@ -59,7 +75,7 @@ export default function TallyAutoImport() {
       })
       .catch(() => {});
     loadHistory();
-  }, []);
+  }, [currentUserKey]);
 
   const handleFetchLedgers = async () => {
     setLoadingLedgers(true);

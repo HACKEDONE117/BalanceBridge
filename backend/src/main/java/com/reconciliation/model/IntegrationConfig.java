@@ -1,6 +1,8 @@
 package com.reconciliation.model;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import com.reconciliation.integration.tally.TallyLedgerInfo;
@@ -9,10 +11,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Document(collection = "integration_configs")
+@CompoundIndex(name = "user_software_unique_idx", def = "{'userId': 1, 'softwareType': 1}", unique = true)
 public class IntegrationConfig {
 
     @Id
     private String id;
+    @Indexed
     private String userId;
     private String softwareType = "TALLY"; // TALLY (extensible for future connectors)
 
@@ -26,6 +30,7 @@ public class IntegrationConfig {
     private String defaultSuspenseLedger = "Suspense A/c";
 
     private boolean enabled = true;
+    @Indexed(unique = true, sparse = true)
     private String agentToken;
     private LocalDateTime agentLastSeenAt;
     private List<String> cachedCompanies = new ArrayList<>();

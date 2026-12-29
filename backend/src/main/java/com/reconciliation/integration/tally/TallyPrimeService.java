@@ -71,25 +71,41 @@ public class TallyPrimeService {
     }
 
     public IntegrationConfig getOrCreateConfig(String userId) {
-        return configRepository.findByUserIdAndSoftwareType(userId, "TALLY")
-                .orElseGet(() -> {
-                    IntegrationConfig cfg = new IntegrationConfig();
-                    cfg.setUserId(userId);
-                    cfg.setSoftwareType("TALLY");
-                    cfg.setAgentToken(generateAgentToken());
-                    return configRepository.save(cfg);
-                });
+        if (userId == null || userId.isBlank()) {
+            throw new SecurityException("Authenticated userId is required.");
+        }
+        String cleanUserId = userId.trim();
+        Optional<IntegrationConfig> existingOpt = configRepository.findByUserIdAndSoftwareType(cleanUserId, "TALLY");
+        if (existingOpt.isPresent()) {
+            IntegrationConfig cfg = existingOpt.get();
+            // Guarantee every account has its own non-empty, unique pairing token
+            if (cfg.getAgentToken() == null || cfg.getAgentToken().isBlank()) {
+                cfg.setAgentToken(generateUniqueAgentToken());
+                cfg.setUpdatedAt(LocalDateTime.now());
+                return configRepository.save(cfg);
+            }
+            return cfg;
+        }
+        IntegrationConfig cfg = new IntegrationConfig();
+        cfg.setUserId(cleanUserId);
+        cfg.setSoftwareType("TALLY");
+        cfg.setAgentToken(generateUniqueAgentToken());
+        return configRepository.save(cfg);
     }
 
     public IntegrationConfig regenerateAgentToken(String userId) {
         IntegrationConfig cfg = getOrCreateConfig(userId);
-        cfg.setAgentToken(generateAgentToken());
+        cfg.setAgentToken(generateUniqueAgentToken());
         cfg.setUpdatedAt(LocalDateTime.now());
         return configRepository.save(cfg);
     }
 
-    private String generateAgentToken() {
-        return "bb_agent_" + UUID.randomUUID().toString().replace("-", "");
+    private String generateUniqueAgentToken() {
+        String candidate;
+        do {
+            candidate = "bb_agent_" + UUID.randomUUID().toString().replace("-", "");
+        } while (configRepository.findByAgentToken(candidate).isPresent());
+        return candidate;
     }
 
     public boolean isAgentOnline(IntegrationConfig cfg) {
@@ -1025,11 +1041,21 @@ public class TallyPrimeService {
     }
 
     public List<SyncJob> getSyncJobs(String userId, String reconciliationId) {
-        if (reconciliationId != null && !reconciliationId.isBlank()) {
-            Reconciliation recon = requireOwnedReconciliation(userId, reconciliationId);
-            return syncJobRepository.findByReconciliationIdOrderByCreatedAtDesc(recon.getId());
+        if (userId == null || userId.isBlank()) {
+            throw new SecurityException("Authenticated userId is required.");
         }
-        return syncJobRepository.findTop50ByUserIdOrderByCreatedAtDesc(userId);
+        String cleanUserId = userId.trim();
+        if (reconciliationId != null && !reconciliationId.isBlank()) {
+            Reconciliation recon = requireOwnedReconciliation(cleanUserId, reconciliationId);
+            return syncJobRepository.findByReconciliationIdOrderByCreatedAtDesc(recon.getId())
+                    .stream()
+                    .filter(j -> cleanUserId.equals(j.getUserId()))
+                    .toList();
+        }
+        return syncJobRepository.findTop50ByUserIdOrderByCreatedAtDesc(cleanUserId)
+                .stream()
+                .filter(j -> cleanUserId.equals(j.getUserId()))
+                .toList();
     }
 
     private Reconciliation requireOwnedReconciliation(String userId, String reconciliationId) {

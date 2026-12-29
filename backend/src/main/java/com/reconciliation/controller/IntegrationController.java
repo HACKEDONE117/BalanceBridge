@@ -32,7 +32,14 @@ public class IntegrationController {
     }
 
     private String userIdFromHeader(String token) {
-        return jwtTokenProvider.getUserIdFromToken(token.replace("Bearer ", ""));
+        if (token == null || token.isBlank()) {
+            throw new SecurityException("Missing Authorization header.");
+        }
+        String userId = jwtTokenProvider.getUserIdFromToken(token.replace("Bearer ", "").trim());
+        if (userId == null || userId.isBlank()) {
+            throw new SecurityException("Invalid session token: user identity missing. Please log out and log in again.");
+        }
+        return userId.trim();
     }
 
     private String emailFromHeader(String token) {
