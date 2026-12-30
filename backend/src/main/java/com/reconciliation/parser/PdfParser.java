@@ -49,7 +49,11 @@ public class PdfParser {
             return iciciPdfParser.parseIciciPdf(pdfBytes, reconciliationId, fileId, sourceType, pdfPassword);
         }
         if ("HDFC".equals(fmt)) {
-            return hdfcPdfParser.parseHdfcPdf(pdfBytes, reconciliationId, fileId, sourceType, pdfPassword);
+            List<Transaction> hdfcTxns = hdfcPdfParser.parseHdfcPdf(pdfBytes, reconciliationId, fileId, sourceType, pdfPassword);
+            if (!hdfcTxns.isEmpty()) {
+                return hdfcTxns;
+            }
+            // Fallback to generic parser if a non-standard HDFC PDF layout produced 0 rows
         }
 
         List<Transaction> transactions = new ArrayList<>();

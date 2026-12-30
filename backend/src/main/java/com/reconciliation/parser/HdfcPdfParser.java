@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
 @Component
 public class HdfcPdfParser {
 
-    private static final Pattern DATE_START_PATTERN = Pattern.compile("^\\d{2}/\\d{2}/\\d{2,4}$");
+    private static final Pattern DATE_START_PATTERN = Pattern.compile("^(\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})\\b");
 
     private final DateNormalizer dateNormalizer;
     private final AmountNormalizer amountNormalizer;
@@ -116,18 +116,6 @@ public class HdfcPdfParser {
                 String fullLineText = line.joinedText().trim();
                 if (fullLineText.isEmpty()) continue;
 
-                // Skip repeated table headers or page footer / statement summary blocks
-                if (isHdfcHeaderLine(fullLineText)) continue;
-                if (isStatementEndOrFooter(fullLineText)) {
-                    // Flush active row and stop parsing summary footer lines on this page
-                    if (current != null) {
-                        Transaction built = buildTransaction(current, reconciliationId, fileId, sourceType);
-                        if (built != null) transactions.add(built);
-                        current = null;
-                    }
-                    continue;
-                }
-
                 Map<Col, String> rowCells = assignTokensToColumns(line.tokens, activeLayout);
                 String dateCell = rowCells.getOrDefault(Col.DATE, "").trim();
                 String narCell = rowCells.getOrDefault(Col.NARRATION, "").trim();
@@ -137,7 +125,28 @@ public class HdfcPdfParser {
                 String depositCell = rowCells.getOrDefault(Col.DEPOSIT, "").trim();
                 String balanceCell = rowCells.getOrDefault(Col.BALANCE, "").trim();
 
-                boolean startsNewRow = DATE_START_PATTERN.matcher(dateCell).matches();
+                // Check dateCell first, then fall back to the very first token on the line
+                java.util.regex.Matcher dateMatcher = DATE_START_PATTERN.matcher(dateCell);
+                boolean startsNewRow = dateMatcher.find();
+                String matchedDate = startsNewRow ? dateMatcher.group(1) : null;
+                if (!startsNewRow && !line.tokens.isEmpty()) {
+                    java.util.regex.Matcher firstTokMatcher = DATE_START_PATTERN.matcher(line.tokens.get(0).text.trim());
+                    if (firstTokMatcher.find() && line.tokens.get(0).startX < 100f) {
+                        startsNewRow = true;
+                        matchedDate = firstTokMatcher.group(1);
+                    }
+                }
+
+                // Skip repeated table headers or page footer / statement summary blocks (never skip a valid dated transaction row)
+                if (isHdfcHeaderLine(fullLineText)) continue;
+                if (!startsNewRow && isStatementEndOrFooter(fullLineText)) {
+                    if (current != null) {
+                        Transaction built = buildTransaction(current, reconciliationId, fileId, sourceType);
+                        if (built != null) transactions.add(built);
+                        current = null;
+                    }
+                    continue;
+                }
 
                 if (startsNewRow) {
                     if (current != null) {
@@ -145,7 +154,7 @@ public class HdfcPdfParser {
                         if (built != null) transactions.add(built);
                     }
                     rowCounter++;
-                    current = new RowAccumulator(rowCounter, dateCell, valDtCell);
+                    current = new RowAccumulator(rowCounter, matchedDate, valDtCell);
                 }
 
                 if (current == null) continue;
