@@ -986,7 +986,10 @@ public class TallyPrimeService {
 
         Optional<SyncJob> nextOpt = syncJobRepository.findFirstByUserIdAndStatusOrderByCreatedAtAsc(cfg.getUserId(), "QUEUED");
         if (nextOpt.isEmpty()) {
-            return Map.of("hasJob", false);
+            return Map.of(
+                    "hasJob", false,
+                    "companyName", cfg.getCompanyName() != null ? cfg.getCompanyName() : ""
+            );
         }
 
         SyncJob job = nextOpt.get();
@@ -997,6 +1000,7 @@ public class TallyPrimeService {
                 "hasJob", true,
                 "jobId", job.getId(),
                 "jobType", job.getJobType(),
+                "companyName", cfg.getCompanyName() != null ? cfg.getCompanyName() : "",
                 "payloadXml", job.getPayloadXml() != null ? job.getPayloadXml() : ""
         );
     }

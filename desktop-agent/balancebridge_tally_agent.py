@@ -149,8 +149,14 @@ def main():
                 else:
                     last_master_sync = now
 
-            # Poll for queued push jobs
+            # Poll for queued push jobs (also detects target company changes within 5s)
             job = http_json(f"{cloud_url}/api/integrations/tally/agent/next-job", method="GET", headers=auth_headers)
+            poll_company = (job.get("companyName") or "").strip()
+            if poll_company and poll_company.lower() != configured_company.lower():
+                configured_company = poll_company
+                print(f"[Cloud] Target company changed to: '{configured_company}' — syncing its ledgers now...")
+                last_master_sync = 0
+                continue
             if job.get("hasJob"):
                 job_id = job["jobId"]
                 payload_xml = job.get("payloadXml", "")

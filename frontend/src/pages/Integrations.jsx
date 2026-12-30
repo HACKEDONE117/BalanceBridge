@@ -139,6 +139,19 @@ export default function Integrations() {
     setError('');
     setNotice('');
     try {
+      // Save target company first so Desktop Sync Agent knows which firm to fetch
+      if (config.companyName && config.companyName.trim()) {
+        await api.put('/integrations/tally/config', {
+          tallyHost: config.tallyHost,
+          tallyPort: Number(config.tallyPort) || 9000,
+          companyName: config.companyName.trim(),
+          bankLedgerName: config.bankLedgerName,
+          defaultExpenseLedger: config.defaultExpenseLedger,
+          defaultIncomeLedger: config.defaultIncomeLedger,
+          defaultSuspenseLedger: config.defaultSuspenseLedger,
+          enabled: config.enabled
+        });
+      }
       const res = await api.post('/integrations/tally/ledgers', {
         tallyHost: config.tallyHost,
         tallyPort: Number(config.tallyPort) || 9000,
@@ -146,8 +159,9 @@ export default function Integrations() {
       });
       const list = res.data || [];
       setLedgers(list);
+      setConfig(prev => ({ ...prev, cachedLedgersCompany: config.companyName.trim() }));
       const bankCount = list.filter(l => l.bankAccount).length;
-      setNotice(`Loaded ${list.length} ledger(s) from TallyPrime (${bankCount} bank account(s)).`);
+      setNotice(`Loaded ${list.length} ledger(s) for '${config.companyName || 'default company'}' (${bankCount} bank account(s)).`);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load ledgers from TallyPrime.');
     } finally {
@@ -361,6 +375,13 @@ export default function Integrations() {
                 <datalist id="tally-company-options">
                   {companies.map((c, i) => <option key={i} value={c} />)}
                 </datalist>
+                {config.companyName && (
+                  <div style={{ fontSize: '0.73rem', marginTop: '0.3rem', color: config.cachedLedgersCompany && config.cachedLedgersCompany.toLowerCase() === config.companyName.trim().toLowerCase() ? '#34d399' : '#fbbf24' }}>
+                    {config.cachedLedgersCompany && config.cachedLedgersCompany.toLowerCase() === config.companyName.trim().toLowerCase()
+                      ? `✓ Synced ${ledgers.length} ledger(s) for '${config.cachedLedgersCompany}'`
+                      : `Save or click Fetch Ledgers — agent will sync ledgers strictly for '${config.companyName.trim()}'`}
+                  </div>
+                )}
               </div>
               <div className="form-group">
                 <label style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Default Bank Ledger Name</label>
