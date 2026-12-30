@@ -35,6 +35,7 @@ public class IntegrationConfig {
     private LocalDateTime agentLastSeenAt;
     private List<String> cachedCompanies = new ArrayList<>();
     private List<TallyLedgerInfo> cachedLedgers = new ArrayList<>();
+    private String cachedLedgersCompany = "";
     private LocalDateTime updatedAt = LocalDateTime.now();
 
     public IntegrationConfig() {}
@@ -100,6 +101,9 @@ public class IntegrationConfig {
 
     public List<TallyLedgerInfo> getCachedLedgers() { return cachedLedgers; }
     public void setCachedLedgers(List<TallyLedgerInfo> cachedLedgers) { this.cachedLedgers = cachedLedgers; }
+
+    public String getCachedLedgersCompany() { return cachedLedgersCompany; }
+    public void setCachedLedgersCompany(String cachedLedgersCompany) { this.cachedLedgersCompany = cachedLedgersCompany; }
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }

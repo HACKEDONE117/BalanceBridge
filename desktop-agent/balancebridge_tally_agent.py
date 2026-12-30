@@ -5,6 +5,7 @@ import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+from xml.sax.saxutils import escape as xml_escape
 
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.ini")
 
@@ -91,6 +92,8 @@ def main():
 
     auth_headers = {"X-Agent-Token": agent_token}
     last_master_sync = 0
+    configured_company = ""
+    last_synced_company = ""
 
     print(f"BalanceBridge Sync Agent started.")
     print(f"  Cloud : {cloud_url}")
@@ -100,25 +103,51 @@ def main():
     while True:
         try:
             now = time.time()
-            # Sync companies & ledgers every 30 seconds
+            # Sync companies & ledgers every 30 seconds (or immediately if configured company changed)
             if now - last_master_sync >= 30:
                 companies = []
                 ledgers_xml = ""
+                ledgers_company = ""
                 try:
                     comp_xml = post_tally_xml(tally_url, COMPANIES_XML, timeout=5)
                     companies = extract_companies(comp_xml)
-                    comp_tag = f"<SVCURRENTCOMPANY>{companies[0]}</SVCURRENTCOMPANY>" if companies else ""
-                    ledgers_xml = post_tally_xml(tally_url, LEDGERS_XML_TEMPLATE.format(company_tag=comp_tag), timeout=8)
+
+                    # Prefer the exact company configured in BalanceBridge (case-insensitive match against open Tally companies)
+                    if configured_company and companies:
+                        matched = next((c for c in companies if c.strip().lower() == configured_company.strip().lower()), None)
+                        if matched:
+                            ledgers_company = matched
+                        else:
+                            print(f"[Tally] Configured company '{configured_company}' is not currently open. Open: {companies}")
+                    elif companies:
+                        ledgers_company = companies[0]
+
+                    if ledgers_company:
+                        comp_tag = f"<SVCURRENTCOMPANY>{xml_escape(ledgers_company)}</SVCURRENTCOMPANY>"
+                        ledgers_xml = post_tally_xml(tally_url, LEDGERS_XML_TEMPLATE.format(company_tag=comp_tag), timeout=10)
+                        if ledgers_company != last_synced_company:
+                            print(f"[Ledger Sync] Syncing ledgers for company: '{ledgers_company}'")
+                            last_synced_company = ledgers_company
                 except Exception as te:
                     print(f"[Tally offline] {te}")
 
-                http_json(
+                hb = http_json(
                     f"{cloud_url}/api/integrations/tally/agent/heartbeat",
                     method="POST",
-                    payload={"companies": companies, "ledgersXml": ledgers_xml},
+                    payload={
+                        "companies": companies,
+                        "ledgersXml": ledgers_xml,
+                        "ledgersCompanyName": ledgers_company,
+                    },
                     headers=auth_headers,
                 )
-                last_master_sync = now
+                new_configured = (hb.get("companyName") or "").strip()
+                if new_configured and new_configured.lower() != configured_company.lower():
+                    configured_company = new_configured
+                    print(f"[Cloud] Target company set to: '{configured_company}' — syncing its ledgers next...")
+                    last_master_sync = 0  # Force immediate re-sync for the newly selected company
+                else:
+                    last_master_sync = now
 
             # Poll for queued push jobs
             job = http_json(f"{cloud_url}/api/integrations/tally/agent/next-job", method="GET", headers=auth_headers)

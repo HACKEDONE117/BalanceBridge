@@ -299,7 +299,8 @@ public class IntegrationController {
                     ? list.stream().map(Object::toString).toList() : List.of();
             String ledgersXml = body != null && body.get("ledgersXml") != null ? body.get("ledgersXml").toString() : null;
             String companyName = body != null && body.get("companyName") != null ? body.get("companyName").toString() : null;
-            return ResponseEntity.ok(tallyPrimeService.agentHeartbeat(agentToken, companies, ledgersXml, companyName));
+            String ledgersCompanyName = body != null && body.get("ledgersCompanyName") != null ? body.get("ledgersCompanyName").toString() : null;
+            return ResponseEntity.ok(tallyPrimeService.agentHeartbeat(agentToken, companies, ledgersXml, companyName, ledgersCompanyName));
         } catch (SecurityException se) {
             return ResponseEntity.status(401).body(Map.of("message", se.getMessage()));
         } catch (Exception e) {
