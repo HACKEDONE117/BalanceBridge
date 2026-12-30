@@ -44,11 +44,15 @@ public class HdfcPdfParser {
     public boolean looksLikeHdfcFormat(String fullText) {
         if (fullText == null || fullText.isBlank()) return false;
         String lower = fullText.toLowerCase();
-        boolean hasWithdrawalAmt = lower.contains("withdrawal amt");
-        boolean hasDepositAmt = lower.contains("deposit amt");
-        boolean hasNarrationOrRef = lower.contains("narration") || lower.contains("chq./ref") || lower.contains("value dt");
-        boolean hasClosingBal = lower.contains("closing balance");
-        return hasWithdrawalAmt && hasDepositAmt && (hasNarrationOrRef || hasClosingBal);
+        boolean hasWithdrawal = lower.contains("withdrawal");
+        boolean hasDeposit = lower.contains("deposit");
+        boolean hasHdfcMarker = lower.contains("narration")
+                || lower.contains("chq./ref")
+                || lower.contains("chq/ref")
+                || lower.contains("value dt")
+                || lower.contains("closing balance")
+                || lower.contains("hdfc bank");
+        return hasWithdrawal && hasDeposit && hasHdfcMarker;
     }
 
     public List<Transaction> parseHdfcPdf(byte[] pdfBytes,
@@ -94,10 +98,12 @@ public class HdfcPdfParser {
             for (int i = 0; i < lines.size(); i++) {
                 String lineText = lines.get(i).joinedText();
                 if (isHdfcHeaderLine(lineText)) {
-                    ColumnLayout detected = buildLayout(lines.get(i));
+                    VisualLine nextLine = (i + 1 < lines.size() && lines.get(i + 1).joinedText().toLowerCase().contains("amt"))
+                            ? lines.get(i + 1) : null;
+                    ColumnLayout detected = buildLayout(lineText, lines.get(i), nextLine);
                     if (detected != null) {
                         activeLayout = detected;
-                        startLineIdx = i + 1;
+                        startLineIdx = (nextLine != null) ? i + 2 : i + 1;
                         break;
                     }
                 }
@@ -302,7 +308,11 @@ public class HdfcPdfParser {
                 || l.startsWith("micr");
     }
 
-    private ColumnLayout buildLayout(VisualLine headerLine) {
+    private ColumnLayout buildLayout(String ignored, VisualLine headerLine, VisualLine nextLine) {
+        List<Token> headerTokens = new ArrayList<>(headerLine.tokens);
+        if (nextLine != null) headerTokens.addAll(nextLine.tokens);
+        headerTokens.sort(Comparator.comparing(t -> t.startX));
+
         Float dateStart = null, dateEnd = null;
         Float narStart = null, narEnd = null;
         Float refStart = null, refEnd = null;
@@ -311,7 +321,7 @@ public class HdfcPdfParser {
         Float depStart = null, depEnd = null;
         Float balStart = null, balEnd = null;
 
-        for (Token t : headerLine.tokens) {
+        for (Token t : headerTokens) {
             String w = t.text.toLowerCase().trim();
             if (w.equals("date") && dateStart == null) {
                 dateStart = t.startX; dateEnd = t.endX;
@@ -429,23 +439,40 @@ public class HdfcPdfParser {
         Col findColumn(Token token) {
             float refX = isNumericToken(token.text) ? token.endX : token.startX;
 
-            // For pure numeric amounts in the right-hand zone (>= VALUE_DT end),
-            // match nearest header endX/centerX strictly within column split points.
+            // For numeric amount tokens strictly to the right of VALUE_DT (or REF),
+            // match directly to the closest right-aligned numeric column header (endX),
+            // because HDFC right-aligns Withdrawal Amt., Deposit Amt., and Closing Balance.
+            if (isNumericToken(token.text)) {
+                ColSpan valSpan = findSpan(Col.VALUE_DT);
+                ColSpan refSpan = findSpan(Col.REF);
+                float numericZoneStart = (valSpan != null ? valSpan.endX : (refSpan != null ? refSpan.endX : 0f)) - 5.0f;
+                if (token.startX >= numericZoneStart) {
+                    Col bestCol = null;
+                    float bestDist = Float.MAX_VALUE;
+                    for (ColSpan span : spans) {
+                        if (!isNumericCol(span.col)) continue;
+                        float dist = Math.abs(token.endX - span.endX);
+                        if (dist < bestDist) {
+                            bestDist = dist;
+                            bestCol = span.col;
+                        }
+                    }
+                    if (bestCol != null) {
+                        return bestCol;
+                    }
+                }
+            }
+
             for (int i = 0; i < spans.size() - 1; i++) {
                 ColSpan curr = spans.get(i);
                 ColSpan next = spans.get(i + 1);
                 float boundary;
                 if (curr.col == Col.DATE && next.col == Col.NARRATION) {
-                    // Date column is narrow (dd/mm/yy), while "Narration" header is centered far right;
-                    // Narration text begins just past the Date column.
                     boundary = Math.min((curr.endX + next.startX) / 2.0f, curr.endX + 20.0f);
                 } else if (curr.col == Col.NARRATION && next.col == Col.REF) {
-                    // Narration is left-aligned and ends well before Chq./Ref.No. column;
-                    // Chq./Ref.No. is right-aligned so long values like HDFCN52025040150 extend slightly left of the header startX.
                     boundary = next.startX - 28.0f;
                 } else {
                     boundary = (curr.endX + next.startX) / 2.0f;
-                    // Give right-aligned numeric columns a tiny buffer to stay on the right side
                     if (isNumericCol(next.col) && !isNumericCol(curr.col)) {
                         boundary = next.startX - 14.0f;
                     }
@@ -456,6 +483,13 @@ public class HdfcPdfParser {
                 }
             }
             return spans.get(spans.size() - 1).col;
+        }
+
+        private ColSpan findSpan(Col target) {
+            for (ColSpan s : spans) {
+                if (s.col == target) return s;
+            }
+            return null;
         }
 
         private boolean isNumericCol(Col col) {
