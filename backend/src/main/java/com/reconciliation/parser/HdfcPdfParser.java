@@ -472,14 +472,38 @@ public class HdfcPdfParser {
                 }
             }
 
+            // Preserve full HDFC Narration: distinguish left-aligned narration tokens from
+            // Date (far left) and right-aligned Chq./Ref.No. tokens (right edge near REF header).
+            ColSpan dateSpan = findSpan(Col.DATE);
+            ColSpan narSpan = findSpan(Col.NARRATION);
+            ColSpan refSpan = findSpan(Col.REF);
+            ColSpan valSpan = findSpan(Col.VALUE_DT);
+            if (dateSpan != null && narSpan != null && refSpan != null) {
+                float refRightZone = refSpan.endX - 18.0f;
+                float valLeftZone = valSpan != null ? (valSpan.startX - 4.0f) : (refSpan.endX + 18.0f);
+                boolean looksLikeDate = token.text != null && token.text.trim().matches("^\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}$");
+
+                if (token.startX > dateSpan.endX + 6.0f && !looksLikeDate && token.startX < valLeftZone) {
+                    boolean looksLikeRefToken = token.text != null
+                            && token.text.trim().matches("^[A-Z0-9]{4,}$")
+                            && token.endX >= refRightZone;
+                    if (looksLikeRefToken) {
+                        return Col.REF;
+                    }
+                    if (token.endX < refRightZone) {
+                        return Col.NARRATION;
+                    }
+                }
+            }
+
             for (int i = 0; i < spans.size() - 1; i++) {
                 ColSpan curr = spans.get(i);
                 ColSpan next = spans.get(i + 1);
                 float boundary;
                 if (curr.col == Col.DATE && next.col == Col.NARRATION) {
-                    boundary = Math.min((curr.endX + next.startX) / 2.0f, curr.endX + 20.0f);
+                    boundary = Math.min((curr.endX + next.startX) / 2.0f, curr.endX + 12.0f);
                 } else if (curr.col == Col.NARRATION && next.col == Col.REF) {
-                    boundary = next.startX - 28.0f;
+                    boundary = next.startX - 4.0f;
                 } else {
                     boundary = (curr.endX + next.startX) / 2.0f;
                     if (isNumericCol(next.col) && !isNumericCol(curr.col)) {

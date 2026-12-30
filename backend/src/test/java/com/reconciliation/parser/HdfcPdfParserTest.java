@@ -105,14 +105,18 @@ class HdfcPdfParserTest {
         assertEquals("DEBIT", t1.getTransactionType());
         assertEquals(41667.00, t1.getAmount(), 0.001);
         assertEquals(338541.65, t1.getBalance(), 0.001);
+        assertEquals("50200000003402 27413448_HLIC_INST", t1.getDescription());
 
-        // Row 2: Wrapped Withdrawal & wrapped Ref No
+        // Row 2: Wrapped Withdrawal & wrapped Ref No — exact full narration must be preserved
         Transaction t2 = explicitTxns.get(1);
         assertEquals("DEBIT", t2.getTransactionType());
         assertEquals(30968.00, t2.getAmount(), 0.001);
         assertEquals(307573.65, t2.getBalance(), 0.001);
         assertEquals("HDFCN52025040150521296", t2.getReferenceNumber());
-        assertTrue(t2.getDescription().contains("AMBER INDUSTRIES"));
+        assertEquals(
+                "NEFT DR-KKBK0002050-AMBER INDUSTRIES AKO LA-NETBANK, MUM-HDFCN52025040150521296-V IJAY TRADERS AKOL",
+                t2.getDescription()
+        );
 
         // Row 3: Deposit with "-" and "DR" in narration MUST be CREDIT
         Transaction t3 = explicitTxns.get(2);
@@ -121,5 +125,6 @@ class HdfcPdfParserTest {
         assertEquals(50000.00, t3.getAmount(), 0.001);
         assertEquals(357573.65, t3.getBalance(), 0.001);
         assertEquals("SBIN520250402999", t3.getReferenceNumber());
+        assertEquals("NEFT CR-SBIN0001234-ADDRESS DR-VIJAY", t3.getDescription());
     }
 }

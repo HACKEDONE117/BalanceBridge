@@ -764,7 +764,7 @@ export default function TallyAutoImport() {
                               />
                             </td>
                             <td style={{ color: '#94a3b8', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{d.date}</td>
-                            <td style={{ maxWidth: '280px', fontSize: '0.8rem', color: '#e2e8f0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={d.narration}>
+                            <td style={{ minWidth: '240px', maxWidth: '380px', fontSize: '0.8rem', color: '#e2e8f0', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.35' }} title={d.narration}>
                               {d.narration}
                             </td>
                             <td style={{ whiteSpace: 'nowrap' }}>
@@ -853,7 +853,7 @@ export default function TallyAutoImport() {
                       {pushedEntries.map((p, idx) => (
                         <tr key={`${p.transactionId}-${idx}`}>
                           <td style={{ color: '#94a3b8', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{p.date}</td>
-                          <td style={{ maxWidth: '260px', fontSize: '0.8rem', color: '#e2e8f0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.narration}</td>
+                          <td style={{ minWidth: '240px', maxWidth: '380px', fontSize: '0.8rem', color: '#e2e8f0', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.35' }} title={p.narration}>{p.narration}</td>
                           <td style={{ whiteSpace: 'nowrap' }}>
                             <strong style={{ color: p.bankTransactionType === 'DEBIT' ? '#f87171' : '#34d399', fontSize: '0.82rem' }}>
                               {p.bankTransactionType === 'DEBIT' ? 'Dr ' : 'Cr '}₹{Number(p.amount || 0).toLocaleString()}
