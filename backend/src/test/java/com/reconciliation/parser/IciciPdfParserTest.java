@@ -24,7 +24,8 @@ class IciciPdfParserTest {
     private final AmountNormalizer amountNormalizer = new AmountNormalizer();
     private final DescriptionNormalizer descriptionNormalizer = new DescriptionNormalizer();
     private final IciciPdfParser iciciPdfParser = new IciciPdfParser(dateNormalizer, amountNormalizer, descriptionNormalizer);
-    private final PdfParser pdfParser = new PdfParser(dateNormalizer, amountNormalizer, descriptionNormalizer, iciciPdfParser);
+    private final HdfcPdfParser hdfcPdfParser = new HdfcPdfParser(dateNormalizer, amountNormalizer, descriptionNormalizer);
+    private final PdfParser pdfParser = new PdfParser(dateNormalizer, amountNormalizer, descriptionNormalizer, iciciPdfParser, hdfcPdfParser);
 
     private byte[] buildSampleIciciPdf() throws Exception {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {

@@ -67,7 +67,9 @@ public class FileProcessingService {
             parsedTransactions = csvParser.parseCsv(is, reconciliationId, storedFile.getId(), sourceType, userMappings);
         } else if (ext.equals("pdf")) {
             String fmt = (bankFormat != null && !bankFormat.isBlank()) ? bankFormat.trim().toUpperCase() : "AUTO";
-            storedFile.setProcessingMethod("ICICI".equals(fmt) ? "ICICI_PDF_TABLE_PARSER" : "PDF_TEXT_EXTRACTION");
+            String method = "ICICI".equals(fmt) ? "ICICI_PDF_TABLE_PARSER"
+                    : ("HDFC".equals(fmt) ? "HDFC_PDF_TABLE_PARSER" : "PDF_TEXT_EXTRACTION");
+            storedFile.setProcessingMethod(method);
             parsedTransactions = pdfParser.parsePdf(is, reconciliationId, storedFile.getId(), sourceType, pdfPassword, fmt);
         } else {
             throw new IllegalArgumentException("Unsupported file type: " + ext);

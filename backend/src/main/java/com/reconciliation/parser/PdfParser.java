@@ -23,13 +23,17 @@ public class PdfParser {
     private final AmountNormalizer amountNormalizer;
     private final DescriptionNormalizer descriptionNormalizer;
     private final IciciPdfParser iciciPdfParser;
+    private final HdfcPdfParser hdfcPdfParser;
 
     public PdfParser(DateNormalizer dateNormalizer, AmountNormalizer amountNormalizer,
-                     DescriptionNormalizer descriptionNormalizer, IciciPdfParser iciciPdfParser) {
+                     DescriptionNormalizer descriptionNormalizer,
+                     IciciPdfParser iciciPdfParser,
+                     HdfcPdfParser hdfcPdfParser) {
         this.dateNormalizer = dateNormalizer;
         this.amountNormalizer = amountNormalizer;
         this.descriptionNormalizer = descriptionNormalizer;
         this.iciciPdfParser = iciciPdfParser;
+        this.hdfcPdfParser = hdfcPdfParser;
     }
 
     public List<Transaction> parsePdf(InputStream inputStream, String reconciliationId, String fileId, String sourceType, String pdfPassword) throws Exception {
@@ -40,9 +44,12 @@ public class PdfParser {
         byte[] pdfBytes = inputStream.readAllBytes();
         String fmt = bankFormat != null ? bankFormat.trim().toUpperCase() : "AUTO";
 
-        // Explicit ICICI Bank selection -> use coordinate-aware ICICI table parser directly
+        // Explicit bank selections -> use dedicated coordinate-aware table parsers
         if ("ICICI".equals(fmt)) {
             return iciciPdfParser.parseIciciPdf(pdfBytes, reconciliationId, fileId, sourceType, pdfPassword);
+        }
+        if ("HDFC".equals(fmt)) {
+            return hdfcPdfParser.parseHdfcPdf(pdfBytes, reconciliationId, fileId, sourceType, pdfPassword);
         }
 
         List<Transaction> transactions = new ArrayList<>();
@@ -62,6 +69,19 @@ public class PdfParser {
             PDFTextStripper stripper = new PDFTextStripper();
             stripper.setSortByPosition(true);
             String pdfText = stripper.getText(document);
+
+            // Auto-detect HDFC 7-column table format
+            if ("AUTO".equals(fmt) && hdfcPdfParser.looksLikeHdfcFormat(pdfText)) {
+                document.close();
+                document = null;
+                List<Transaction> hdfcTxns = hdfcPdfParser.parseHdfcPdf(pdfBytes, reconciliationId, fileId, sourceType, pdfPassword);
+                if (!hdfcTxns.isEmpty()) {
+                    return hdfcTxns;
+                }
+                document = (pdfPassword != null && !pdfPassword.trim().isEmpty())
+                        ? PDDocument.load(new ByteArrayInputStream(pdfBytes), pdfPassword.trim())
+                        : PDDocument.load(new ByteArrayInputStream(pdfBytes));
+            }
 
             // Auto-detect ICICI 8-column table format before falling back to generic line parser
             if ("AUTO".equals(fmt) && iciciPdfParser.looksLikeIciciFormat(pdfText)) {
