@@ -300,7 +300,16 @@ public class IntegrationController {
             String ledgersXml = body != null && body.get("ledgersXml") != null ? body.get("ledgersXml").toString() : null;
             String companyName = body != null && body.get("companyName") != null ? body.get("companyName").toString() : null;
             String ledgersCompanyName = body != null && body.get("ledgersCompanyName") != null ? body.get("ledgersCompanyName").toString() : null;
-            return ResponseEntity.ok(tallyPrimeService.agentHeartbeat(agentToken, companies, ledgersXml, companyName, ledgersCompanyName));
+            Map<String, String> companyLedgersXmlMap = null;
+            if (body != null && body.get("companyLedgersXmlMap") instanceof Map<?, ?> rawMap) {
+                companyLedgersXmlMap = new java.util.HashMap<>();
+                for (Map.Entry<?, ?> e : rawMap.entrySet()) {
+                    if (e.getKey() != null && e.getValue() != null) {
+                        companyLedgersXmlMap.put(e.getKey().toString(), e.getValue().toString());
+                    }
+                }
+            }
+            return ResponseEntity.ok(tallyPrimeService.agentHeartbeat(agentToken, companies, ledgersXml, companyName, ledgersCompanyName, companyLedgersXmlMap));
         } catch (SecurityException se) {
             return ResponseEntity.status(401).body(Map.of("message", se.getMessage()));
         } catch (Exception e) {

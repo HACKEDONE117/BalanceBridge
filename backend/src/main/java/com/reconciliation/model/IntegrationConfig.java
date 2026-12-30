@@ -36,7 +36,26 @@ public class IntegrationConfig {
     private List<String> cachedCompanies = new ArrayList<>();
     private List<TallyLedgerInfo> cachedLedgers = new ArrayList<>();
     private String cachedLedgersCompany = "";
+    private List<CompanyLedgers> companyLedgersList = new ArrayList<>();
     private LocalDateTime updatedAt = LocalDateTime.now();
+
+    public static class CompanyLedgers {
+        private String companyName;
+        private List<TallyLedgerInfo> ledgers = new ArrayList<>();
+
+        public CompanyLedgers() {}
+
+        public CompanyLedgers(String companyName, List<TallyLedgerInfo> ledgers) {
+            this.companyName = companyName;
+            this.ledgers = ledgers != null ? ledgers : new ArrayList<>();
+        }
+
+        public String getCompanyName() { return companyName; }
+        public void setCompanyName(String companyName) { this.companyName = companyName; }
+
+        public List<TallyLedgerInfo> getLedgers() { return ledgers; }
+        public void setLedgers(List<TallyLedgerInfo> ledgers) { this.ledgers = ledgers; }
+    }
 
     public IntegrationConfig() {}
 
@@ -104,6 +123,34 @@ public class IntegrationConfig {
 
     public String getCachedLedgersCompany() { return cachedLedgersCompany; }
     public void setCachedLedgersCompany(String cachedLedgersCompany) { this.cachedLedgersCompany = cachedLedgersCompany; }
+
+    public List<CompanyLedgers> getCompanyLedgersList() { return companyLedgersList; }
+    public void setCompanyLedgersList(List<CompanyLedgers> companyLedgersList) { this.companyLedgersList = companyLedgersList; }
+
+    public List<TallyLedgerInfo> findLedgersForCompany(String name) {
+        if (name == null || name.isBlank() || companyLedgersList == null) return null;
+        String target = name.trim();
+        for (CompanyLedgers entry : companyLedgersList) {
+            if (entry.getCompanyName() != null && entry.getCompanyName().trim().equalsIgnoreCase(target)) {
+                return entry.getLedgers();
+            }
+        }
+        return null;
+    }
+
+    public void putLedgersForCompany(String name, List<TallyLedgerInfo> ledgers) {
+        if (name == null || name.isBlank()) return;
+        if (companyLedgersList == null) companyLedgersList = new ArrayList<>();
+        String target = name.trim();
+        for (CompanyLedgers entry : companyLedgersList) {
+            if (entry.getCompanyName() != null && entry.getCompanyName().trim().equalsIgnoreCase(target)) {
+                entry.setCompanyName(target);
+                entry.setLedgers(ledgers != null ? ledgers : new ArrayList<>());
+                return;
+            }
+        }
+        companyLedgersList.add(new CompanyLedgers(target, ledgers));
+    }
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }

@@ -26,6 +26,7 @@ export default function Integrations() {
 
   const [testResult, setTestResult] = useState(null);
   const [companies, setCompanies] = useState([]);
+  const [companyLedgersMap, setCompanyLedgersMap] = useState({});
   const [ledgers, setLedgers] = useState([]);
   const [rules, setRules] = useState([]);
   const [jobs, setJobs] = useState([]);
@@ -51,6 +52,7 @@ export default function Integrations() {
       enabled: true
     });
     setCompanies([]);
+    setCompanyLedgersMap({});
     setLedgers([]);
     setRules([]);
     setJobs([]);
@@ -73,8 +75,22 @@ export default function Integrations() {
       const cfg = cfgRes.data?.config || cfgRes.data;
       if (cfg) {
         setConfig(prev => ({ ...prev, ...cfg }));
+        const map = {};
+        if (Array.isArray(cfg.companyLedgersList)) {
+          cfg.companyLedgersList.forEach(entry => {
+            if (entry?.companyName) {
+              map[entry.companyName.trim().toLowerCase()] = entry.ledgers || [];
+            }
+          });
+        }
+        setCompanyLedgersMap(map);
         if (Array.isArray(cfg.cachedCompanies)) setCompanies(cfg.cachedCompanies);
-        if (Array.isArray(cfg.cachedLedgers)) setLedgers(cfg.cachedLedgers);
+        const activeKey = (cfg.companyName || '').trim().toLowerCase();
+        if (activeKey && map[activeKey]) {
+          setLedgers(map[activeKey]);
+        } else if (Array.isArray(cfg.cachedLedgers)) {
+          setLedgers(cfg.cachedLedgers);
+        }
       }
       setAgentOnline(Boolean(cfgRes.data?.agentOnline));
       setRules(rulesRes.data || []);
@@ -134,6 +150,51 @@ export default function Integrations() {
     }
   };
 
+  const handleCompanySelectChange = async (newCompany) => {
+    const trimmed = (newCompany || '').trim();
+    const key = trimmed.toLowerCase();
+    const cachedForCompany = key ? (companyLedgersMap[key] || null) : null;
+
+    setError('');
+    setNotice('');
+    setConfig(prev => ({
+      ...prev,
+      companyName: trimmed,
+      // Reset bank ledger if switching firms so wrong firm's bank ledger is never kept
+      bankLedgerName: '',
+      cachedLedgersCompany: cachedForCompany ? trimmed : ''
+    }));
+
+    if (cachedForCompany) {
+      setLedgers(cachedForCompany);
+      const bankCount = cachedForCompany.filter(l => l.bankAccount).length;
+      setNotice(`Switched to '${trimmed}' — loaded ${cachedForCompany.length} ledger(s) (${bankCount} bank account(s)).`);
+      return;
+    }
+
+    // Not cached yet -> clear old ledgers immediately and ask backend/Tally for the selected firm
+    setLedgers([]);
+    if (!trimmed) return;
+    setLoadingLedgers(true);
+    try {
+      const res = await api.post('/integrations/tally/ledgers', {
+        tallyHost: config.tallyHost,
+        tallyPort: Number(config.tallyPort) || 9000,
+        companyName: trimmed
+      });
+      const list = res.data || [];
+      setLedgers(list);
+      setCompanyLedgersMap(prev => ({ ...prev, [key]: list }));
+      setConfig(prev => ({ ...prev, cachedLedgersCompany: trimmed }));
+      const bankCount = list.filter(l => l.bankAccount).length;
+      setNotice(`Loaded ${list.length} ledger(s) for '${trimmed}' (${bankCount} bank account(s)).`);
+    } catch (err) {
+      setError(err.response?.data?.message || `No ledgers synced yet for '${trimmed}'.`);
+    } finally {
+      setLoadingLedgers(false);
+    }
+  };
+
   const handleFetchLedgers = async () => {
     setLoadingLedgers(true);
     setError('');
@@ -159,6 +220,10 @@ export default function Integrations() {
       });
       const list = res.data || [];
       setLedgers(list);
+      const key = (config.companyName || '').trim().toLowerCase();
+      if (key) {
+        setCompanyLedgersMap(prev => ({ ...prev, [key]: list }));
+      }
       setConfig(prev => ({ ...prev, cachedLedgersCompany: config.companyName.trim() }));
       const bankCount = list.filter(l => l.bankAccount).length;
       setNotice(`Loaded ${list.length} ledger(s) for '${config.companyName || 'default company'}' (${bankCount} bank account(s)).`);
@@ -364,22 +429,42 @@ export default function Integrations() {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
               <div className="form-group">
-                <label style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Default Company Name (Exact match in Tally)</label>
-                <input
-                  type="text"
-                  list="tally-company-options"
-                  value={config.companyName}
-                  onChange={(e) => setConfig({ ...config, companyName: e.target.value })}
-                  placeholder="e.g. Vijay Traders"
-                />
-                <datalist id="tally-company-options">
-                  {companies.map((c, i) => <option key={i} value={c} />)}
-                </datalist>
+                <label style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Select Company / Firm (from TallyPrime)</label>
+                {companies.length > 0 ? (
+                  <select
+                    value={config.companyName}
+                    onChange={(e) => handleCompanySelectChange(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '0.6rem 0.75rem',
+                      fontSize: '0.88rem',
+                      borderRadius: '8px',
+                      background: 'rgba(7, 13, 24, 0.85)',
+                      color: '#f8fafc',
+                      border: '1px solid rgba(200, 155, 60, 0.4)'
+                    }}
+                  >
+                    <option value="">-- Select Tally Company --</option>
+                    {companies.map((c, i) => (
+                      <option key={i} value={c}>{c}</option>
+                    ))}
+                    {config.companyName && !companies.some(c => c.toLowerCase() === config.companyName.trim().toLowerCase()) && (
+                      <option value={config.companyName}>{config.companyName} (Not currently open)</option>
+                    )}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={config.companyName}
+                    onChange={(e) => setConfig({ ...config, companyName: e.target.value })}
+                    placeholder="Click Test Connection first to load Tally firms"
+                  />
+                )}
                 {config.companyName && (
                   <div style={{ fontSize: '0.73rem', marginTop: '0.3rem', color: config.cachedLedgersCompany && config.cachedLedgersCompany.toLowerCase() === config.companyName.trim().toLowerCase() ? '#34d399' : '#fbbf24' }}>
                     {config.cachedLedgersCompany && config.cachedLedgersCompany.toLowerCase() === config.companyName.trim().toLowerCase()
-                      ? `✓ Synced ${ledgers.length} ledger(s) for '${config.cachedLedgersCompany}'`
-                      : `Save or click Fetch Ledgers — agent will sync ledgers strictly for '${config.companyName.trim()}'`}
+                      ? `✓ Showing ${ledgers.length} ledger(s) strictly for '${config.cachedLedgersCompany}'`
+                      : `Click Fetch Ledgers to load ledgers strictly for '${config.companyName.trim()}'`}
                   </div>
                 )}
               </div>

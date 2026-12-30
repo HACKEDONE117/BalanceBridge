@@ -125,9 +125,15 @@ public class TallyPrimeService {
             String newCompany = incoming.getCompanyName().trim();
             String oldCompany = cfg.getCompanyName() != null ? cfg.getCompanyName().trim() : "";
             if (!newCompany.equalsIgnoreCase(oldCompany)) {
-                // Company changed -> clear stale cached ledgers from previous firm
-                cfg.setCachedLedgers(new ArrayList<>());
-                cfg.setCachedLedgersCompany("");
+                // Switch active cachedLedgers snapshot to the newly selected company if available
+                List<TallyLedgerInfo> existingForNew = cfg.findLedgersForCompany(newCompany);
+                if (existingForNew != null) {
+                    cfg.setCachedLedgers(existingForNew);
+                    cfg.setCachedLedgersCompany(newCompany);
+                } else {
+                    cfg.setCachedLedgers(new ArrayList<>());
+                    cfg.setCachedLedgersCompany("");
+                }
             }
             cfg.setCompanyName(newCompany);
         }
@@ -217,21 +223,29 @@ public class TallyPrimeService {
             String responseXml = postXml(url, xmlBuilder.buildListLedgersRequest(targetCompany));
             List<TallyLedgerInfo> live = responseParser.parseLedgers(responseXml);
             if (!live.isEmpty()) {
+                if (targetCompany != null && !targetCompany.isBlank()) {
+                    cfg.putLedgersForCompany(targetCompany, live);
+                }
                 cfg.setCachedLedgers(live);
                 cfg.setCachedLedgersCompany(targetCompany != null ? targetCompany : "");
                 configRepository.save(cfg);
             }
             return live;
         } catch (Exception e) {
+            String reqComp = targetCompany != null ? targetCompany.trim() : "";
+            if (!reqComp.isEmpty()) {
+                List<TallyLedgerInfo> byCompany = cfg.findLedgersForCompany(reqComp);
+                if (byCompany != null && !byCompany.isEmpty()) {
+                    return byCompany;
+                }
+            }
             if (cfg.getCachedLedgers() != null && !cfg.getCachedLedgers().isEmpty()) {
                 String cachedComp = cfg.getCachedLedgersCompany() != null ? cfg.getCachedLedgersCompany().trim() : "";
-                String reqComp = targetCompany != null ? targetCompany.trim() : "";
-                if (reqComp.isEmpty() || cachedComp.isEmpty() || cachedComp.equalsIgnoreCase(reqComp)) {
+                if (reqComp.isEmpty() || cachedComp.equalsIgnoreCase(reqComp)) {
                     return cfg.getCachedLedgers();
                 }
-                throw new IllegalStateException("Cached ledgers belong to '" + cachedComp
-                        + "', not '" + reqComp
-                        + "'. Open '" + reqComp + "' in TallyPrime and wait a few seconds for the Desktop Sync Agent to sync its ledgers.", e);
+                throw new IllegalStateException("No synced ledgers found yet for '" + reqComp
+                        + "'. Make sure '" + reqComp + "' is open in TallyPrime and Desktop Sync Agent is running.", e);
             }
             throw new IllegalStateException(toFriendlyConnectionError(url, e), e);
         }
@@ -940,6 +954,15 @@ public class TallyPrimeService {
                                               String ledgersXml,
                                               String companyName,
                                               String ledgersCompanyName) {
+        return agentHeartbeat(agentToken, companies, ledgersXml, companyName, ledgersCompanyName, null);
+    }
+
+    public Map<String, Object> agentHeartbeat(String agentToken,
+                                              List<String> companies,
+                                              String ledgersXml,
+                                              String companyName,
+                                              String ledgersCompanyName,
+                                              Map<String, String> companyLedgersXmlMap) {
         IntegrationConfig cfg = requireConfigByAgentToken(agentToken);
         cfg.setAgentLastSeenAt(LocalDateTime.now());
         if (companies != null && !companies.isEmpty()) {
@@ -951,23 +974,50 @@ public class TallyPrimeService {
         if (companyName != null && !companyName.isBlank() && (cfg.getCompanyName() == null || cfg.getCompanyName().isBlank())) {
             cfg.setCompanyName(companyName.trim());
         }
-        if (ledgersXml != null && !ledgersXml.isBlank()) {
+
+        // Sync ledgers for ALL open companies sent by Desktop Agent
+        if (companyLedgersXmlMap != null && !companyLedgersXmlMap.isEmpty()) {
+            for (Map.Entry<String, String> entry : companyLedgersXmlMap.entrySet()) {
+                String cName = entry.getKey();
+                String xml = entry.getValue();
+                if (cName == null || cName.isBlank() || xml == null || xml.isBlank()) continue;
+                try {
+                    List<TallyLedgerInfo> parsed = responseParser.parseLedgers(xml);
+                    if (!parsed.isEmpty()) {
+                        cfg.putLedgersForCompany(cName.trim(), parsed);
+                    }
+                } catch (Exception e) {
+                    logger.warn("Agent heartbeat ledger parse failed for '{}': {}", cName, e.getMessage());
+                }
+            }
+            // Keep active snapshot synced with the configured company
+            String configured = cfg.getCompanyName() != null ? cfg.getCompanyName().trim() : "";
+            if (!configured.isEmpty()) {
+                List<TallyLedgerInfo> activeList = cfg.findLedgersForCompany(configured);
+                if (activeList != null) {
+                    cfg.setCachedLedgers(activeList);
+                    cfg.setCachedLedgersCompany(configured);
+                }
+            }
+        } else if (ledgersXml != null && !ledgersXml.isBlank()) {
             String configured = cfg.getCompanyName() != null ? cfg.getCompanyName().trim() : "";
             String sourceCompany = ledgersCompanyName != null ? ledgersCompanyName.trim() : "";
-            // Only accept ledgers if they belong to the configured company (or no company filter set yet)
-            boolean matchesConfigured = configured.isEmpty() || sourceCompany.isEmpty() || sourceCompany.equalsIgnoreCase(configured);
-            if (matchesConfigured) {
+            if (!sourceCompany.isEmpty()) {
                 try {
                     List<TallyLedgerInfo> parsed = responseParser.parseLedgers(ledgersXml);
                     if (!parsed.isEmpty()) {
-                        cfg.setCachedLedgers(parsed);
-                        cfg.setCachedLedgersCompany(!sourceCompany.isEmpty() ? sourceCompany : configured);
+                        cfg.putLedgersForCompany(sourceCompany, parsed);
+                        if (configured.isEmpty() || sourceCompany.equalsIgnoreCase(configured)) {
+                            cfg.setCachedLedgers(parsed);
+                            cfg.setCachedLedgersCompany(sourceCompany);
+                        }
                     }
                 } catch (Exception e) {
                     logger.warn("Agent heartbeat ledger XML parse failed: {}", e.getMessage());
                 }
             }
         }
+
         cfg.setUpdatedAt(LocalDateTime.now());
         configRepository.save(cfg);
 
@@ -975,7 +1025,8 @@ public class TallyPrimeService {
                 "ok", true,
                 "companyName", cfg.getCompanyName() != null ? cfg.getCompanyName() : "",
                 "cachedLedgersCount", cfg.getCachedLedgers() != null ? cfg.getCachedLedgers().size() : 0,
-                "cachedLedgersCompany", cfg.getCachedLedgersCompany() != null ? cfg.getCachedLedgersCompany() : ""
+                "cachedLedgersCompany", cfg.getCachedLedgersCompany() != null ? cfg.getCachedLedgersCompany() : "",
+                "syncedCompaniesCount", cfg.getCompanyLedgersList() != null ? cfg.getCompanyLedgersList().size() : 0
         );
     }
 

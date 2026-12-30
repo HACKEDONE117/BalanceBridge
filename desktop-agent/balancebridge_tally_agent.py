@@ -93,7 +93,7 @@ def main():
     auth_headers = {"X-Agent-Token": agent_token}
     last_master_sync = 0
     configured_company = ""
-    last_synced_company = ""
+    last_synced_signature = ""
 
     print(f"BalanceBridge Sync Agent started.")
     print(f"  Cloud : {cloud_url}")
@@ -103,51 +103,55 @@ def main():
     while True:
         try:
             now = time.time()
-            # Sync companies & ledgers every 30 seconds (or immediately if configured company changed)
+            # Sync ALL open companies and each company's ledgers every 30 seconds
             if now - last_master_sync >= 30:
                 companies = []
-                ledgers_xml = ""
-                ledgers_company = ""
+                company_ledgers_map = {}
                 try:
                     comp_xml = post_tally_xml(tally_url, COMPANIES_XML, timeout=5)
                     companies = extract_companies(comp_xml)
 
-                    # Prefer the exact company configured in BalanceBridge (case-insensitive match against open Tally companies)
-                    if configured_company and companies:
-                        matched = next((c for c in companies if c.strip().lower() == configured_company.strip().lower()), None)
-                        if matched:
-                            ledgers_company = matched
-                        else:
-                            print(f"[Tally] Configured company '{configured_company}' is not currently open. Open: {companies}")
-                    elif companies:
-                        ledgers_company = companies[0]
+                    for comp in companies:
+                        try:
+                            comp_tag = f"<SVCURRENTCOMPANY>{xml_escape(comp)}</SVCURRENTCOMPANY>"
+                            l_xml = post_tally_xml(tally_url, LEDGERS_XML_TEMPLATE.format(company_tag=comp_tag), timeout=12)
+                            if l_xml:
+                                company_ledgers_map[comp] = l_xml
+                        except Exception as le:
+                            print(f"[Ledger Sync Warning] Could not fetch ledgers for '{comp}': {le}")
 
-                    if ledgers_company:
-                        comp_tag = f"<SVCURRENTCOMPANY>{xml_escape(ledgers_company)}</SVCURRENTCOMPANY>"
-                        ledgers_xml = post_tally_xml(tally_url, LEDGERS_XML_TEMPLATE.format(company_tag=comp_tag), timeout=10)
-                        if ledgers_company != last_synced_company:
-                            print(f"[Ledger Sync] Syncing ledgers for company: '{ledgers_company}'")
-                            last_synced_company = ledgers_company
+                    sig = "|".join(sorted(company_ledgers_map.keys()))
+                    if sig != last_synced_signature:
+                        print(f"[Ledger Sync] Synced {len(company_ledgers_map)} firm(s): {list(company_ledgers_map.keys())}")
+                        last_synced_signature = sig
                 except Exception as te:
                     print(f"[Tally offline] {te}")
+
+                # Keep backward compatibility fields alongside full per-company map
+                primary_company = ""
+                primary_ledgers_xml = ""
+                if configured_company and configured_company in company_ledgers_map:
+                    primary_company = configured_company
+                    primary_ledgers_xml = company_ledgers_map[configured_company]
+                elif companies and companies[0] in company_ledgers_map:
+                    primary_company = companies[0]
+                    primary_ledgers_xml = company_ledgers_map[companies[0]]
 
                 hb = http_json(
                     f"{cloud_url}/api/integrations/tally/agent/heartbeat",
                     method="POST",
                     payload={
                         "companies": companies,
-                        "ledgersXml": ledgers_xml,
-                        "ledgersCompanyName": ledgers_company,
+                        "ledgersXml": primary_ledgers_xml,
+                        "ledgersCompanyName": primary_company,
+                        "companyLedgersXmlMap": company_ledgers_map,
                     },
                     headers=auth_headers,
                 )
                 new_configured = (hb.get("companyName") or "").strip()
                 if new_configured and new_configured.lower() != configured_company.lower():
                     configured_company = new_configured
-                    print(f"[Cloud] Target company set to: '{configured_company}' — syncing its ledgers next...")
-                    last_master_sync = 0  # Force immediate re-sync for the newly selected company
-                else:
-                    last_master_sync = now
+                last_master_sync = now
 
             # Poll for queued push jobs (also detects target company changes within 5s)
             job = http_json(f"{cloud_url}/api/integrations/tally/agent/next-job", method="GET", headers=auth_headers)

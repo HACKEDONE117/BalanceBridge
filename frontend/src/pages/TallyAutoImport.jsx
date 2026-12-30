@@ -15,6 +15,8 @@ export default function TallyAutoImport() {
   const currentUserKey = user?.userId || user?.email || '';
 
   const [companyName, setCompanyName] = useState('');
+  const [companies, setCompanies] = useState([]);
+  const [companyLedgersMap, setCompanyLedgersMap] = useState({});
   const [bankLedgerName, setBankLedgerName] = useState('');
   const [tallyUrl, setTallyUrl] = useState('http://localhost:9000');
   const [ledgers, setLedgers] = useState([]);
@@ -50,6 +52,8 @@ export default function TallyAutoImport() {
 
   useEffect(() => {
     setCompanyName('');
+    setCompanies([]);
+    setCompanyLedgersMap({});
     setBankLedgerName('');
     setLedgers([]);
     setDrafts([]);
@@ -67,6 +71,22 @@ export default function TallyAutoImport() {
         if (cfg) {
           setCompanyName(cfg.companyName || '');
           setBankLedgerName(cfg.bankLedgerName || '');
+          if (Array.isArray(cfg.cachedCompanies)) setCompanies(cfg.cachedCompanies);
+          const map = {};
+          if (Array.isArray(cfg.companyLedgersList)) {
+            cfg.companyLedgersList.forEach(entry => {
+              if (entry?.companyName) {
+                map[entry.companyName.trim().toLowerCase()] = entry.ledgers || [];
+              }
+            });
+          }
+          setCompanyLedgersMap(map);
+          const activeKey = (cfg.companyName || '').trim().toLowerCase();
+          if (activeKey && map[activeKey]) {
+            setLedgers(map[activeKey]);
+          } else if (Array.isArray(cfg.cachedLedgers)) {
+            setLedgers(cfg.cachedLedgers);
+          }
           const host = (cfg.tallyHost || 'http://localhost').replace(/\/+$/, '');
           const port = cfg.tallyPort || 9000;
           const withoutScheme = host.includes('://') ? host.split('://')[1] : host;
@@ -76,6 +96,33 @@ export default function TallyAutoImport() {
       .catch(() => {});
     loadHistory();
   }, [currentUserKey]);
+
+  const handleCompanyChange = async (newCompany) => {
+    const trimmed = (newCompany || '').trim();
+    const key = trimmed.toLowerCase();
+    setCompanyName(trimmed);
+    setBankLedgerName('');
+    setError('');
+
+    const cached = key ? (companyLedgersMap[key] || null) : null;
+    if (cached) {
+      setLedgers(cached);
+      return;
+    }
+    setLedgers([]);
+    if (!trimmed) return;
+    setLoadingLedgers(true);
+    try {
+      const res = await api.post('/integrations/tally/ledgers', { companyName: trimmed });
+      const list = res.data || [];
+      setLedgers(list);
+      setCompanyLedgersMap(prev => ({ ...prev, [key]: list }));
+    } catch (err) {
+      setError(err.response?.data?.message || `No ledgers available yet for '${trimmed}'.`);
+    } finally {
+      setLoadingLedgers(false);
+    }
+  };
 
   const handleFetchLedgers = async () => {
     setLoadingLedgers(true);
@@ -408,13 +455,42 @@ export default function TallyAutoImport() {
                 </div>
 
                 <div className="form-group">
-                  <label style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Tally Company Name (exact spelling)</label>
-                  <input
-                    type="text"
-                    value={companyName}
-                    onChange={(e) => setCompanyName(e.target.value)}
-                    placeholder="e.g. Vijay Traders"
-                  />
+                  <label style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Select Tally Company / Firm</label>
+                  {companies.length > 0 ? (
+                    <select
+                      value={companyName}
+                      onChange={(e) => handleCompanyChange(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '0.58rem 0.7rem',
+                        fontSize: '0.86rem',
+                        borderRadius: '8px',
+                        background: 'rgba(7, 13, 24, 0.85)',
+                        color: '#f8fafc',
+                        border: '1px solid rgba(200, 155, 60, 0.4)'
+                      }}
+                    >
+                      <option value="">-- Select Firm --</option>
+                      {companies.map((c, i) => (
+                        <option key={i} value={c}>{c}</option>
+                      ))}
+                      {companyName && !companies.some(c => c.toLowerCase() === companyName.trim().toLowerCase()) && (
+                        <option value={companyName}>{companyName} (Not currently open)</option>
+                      )}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="e.g. Vijay Traders"
+                    />
+                  )}
+                  {companyName && (
+                    <div style={{ fontSize: '0.72rem', color: ledgers.length > 0 ? '#34d399' : '#94a3b8', marginTop: '0.25rem' }}>
+                      {ledgers.length > 0 ? `✓ ${ledgers.length} ledger(s) loaded for '${companyName}'` : 'Click Fetch from Tally to load ledgers for this firm'}
+                    </div>
+                  )}
                 </div>
 
                 <div className="form-group" style={{ marginBottom: '0.5rem' }}>
